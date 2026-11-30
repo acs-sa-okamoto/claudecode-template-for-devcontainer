@@ -1,0 +1,973 @@
+<!doctype html>
+<!--
+  引継ぎガイドのひな形（handover-guide）。
+  - {{…}} はすべて埋める。「書き方:」で始まるコメントは書き終えたら消す（check-handover.sh が残りを知らせる）。このコメントも消す。
+  - <style> と <script> は変えない（見た目と、チェックリストの保存のしくみ）。章を足したり消したりするときは、目次（nav.toc）も合わせる。
+  - 外部のファイル（CDN・Web フォント・画像）は読まない。1 ファイルで完結させる。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{システム名}} 引継ぎガイド</title>
+    <meta
+      name="description"
+      content="{{システム名}} を引き継ぐ開発者が最初に読む資料。目的・全体の形・主な流れ・動かし方・触ると壊れること・引き継ぐ権限・用語。"
+    />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --surface: #f6f8fa;
+        --ink: #1b1f23;
+        --muted: #59636e;
+        --line: #d4dae0;
+        --accent: #4f6f8f;
+        --accent-ink: #ffffff;
+        --accent-soft: #e7eef5;
+        --warn-bg: #fff5e0;
+        --warn-line: #c98a1b;
+        --danger-bg: #fdecea;
+        --danger-line: #b3362b;
+        --code-bg: #eef1f4;
+        --fig-box: #ffffff;
+        --fig-zone: #f2f5f8;
+        --fig-kv: #eef3ea;
+        --fig-kv-line: #5f7f4f;
+        --font:
+          "BIZ UDPGothic", "BIZ UDPゴシック", "Yu Gothic UI", "Hiragino Sans",
+          "Noto Sans JP", "Meiryo", sans-serif;
+        --mono: "BIZ UDGothic", "Cascadia Mono", "Consolas", "Menlo", monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #15181b;
+          --surface: #1d2125;
+          --ink: #e6e9ec;
+          --muted: #a3acb5;
+          --line: #353c43;
+          --accent: #8fb0cf;
+          --accent-ink: #10151a;
+          --accent-soft: #243241;
+          --warn-bg: #3a2e17;
+          --warn-line: #d9a441;
+          --danger-bg: #3d1f1c;
+          --danger-line: #e0776c;
+          --code-bg: #262b30;
+          --fig-box: #1d2125;
+          --fig-zone: #1a2230;
+          --fig-kv: #1f2a1c;
+          --fig-kv-line: #9bbd88;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #15181b;
+        --surface: #1d2125;
+        --ink: #e6e9ec;
+        --muted: #a3acb5;
+        --line: #353c43;
+        --accent: #8fb0cf;
+        --accent-ink: #10151a;
+        --accent-soft: #243241;
+        --warn-bg: #3a2e17;
+        --warn-line: #d9a441;
+        --danger-bg: #3d1f1c;
+        --danger-line: #e0776c;
+        --code-bg: #262b30;
+        --fig-box: #1d2125;
+        --fig-zone: #1a2230;
+        --fig-kv: #1f2a1c;
+        --fig-kv-line: #9bbd88;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 16px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: 16px;
+        line-height: 1.75;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 0.88em;
+        background: var(--code-bg);
+        padding: 0.1em 0.35em;
+        word-break: break-all;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 48px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 32px 24px 80px;
+      }
+      nav.toc {
+        position: sticky;
+        top: 24px;
+        align-self: start;
+        font-size: 14px;
+        border-left: 3px solid var(--accent);
+        padding-left: 14px;
+      }
+      nav.toc p {
+        margin: 0 0 8px;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        font-size: 12px;
+      }
+      nav.toc ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: toc;
+      }
+      nav.toc li {
+        counter-increment: toc;
+        margin: 2px 0;
+      }
+      nav.toc li a {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        color: var(--ink);
+        text-decoration: none;
+        padding: 3px 0;
+      }
+      nav.toc li a::before {
+        content: counter(toc);
+        color: var(--accent);
+        font-weight: 700;
+        min-width: 1.2em;
+      }
+      nav.toc li a span.t {
+        flex: 1;
+      }
+      nav.toc li a span.m {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      nav.toc li a:hover span.t {
+        text-decoration: underline;
+      }
+
+      header.hero {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 24px;
+        margin-bottom: 8px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        color: var(--accent);
+        font-weight: 700;
+        margin: 0;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.35;
+        margin: 6px 0 12px;
+      }
+      .lead {
+        font-size: 17px;
+        margin: 0 0 16px;
+      }
+      dl.meta {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 2px 16px;
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0;
+      }
+      dl.meta dt {
+        font-weight: 700;
+      }
+      dl.meta dd {
+        margin: 0;
+      }
+
+      section {
+        padding-top: 40px;
+      }
+      h2 {
+        font-size: 24px;
+        line-height: 1.4;
+        margin: 0 0 4px;
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      h2 .num {
+        color: var(--accent);
+      }
+      h2 .time {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        padding: 0 8px;
+      }
+      .why {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0 0 16px;
+      }
+      h3 {
+        font-size: 18px;
+        margin: 28px 0 8px;
+      }
+
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        counter-reset: step;
+      }
+      .steps > li {
+        counter-increment: step;
+        position: relative;
+        padding: 10px 0 10px 52px;
+        border-bottom: 1px solid var(--line);
+      }
+      .steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 10px;
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 700;
+      }
+      .who {
+        display: inline-block;
+        font-size: 12px;
+        border: 1px solid var(--accent);
+        color: var(--accent);
+        padding: 0 6px;
+        margin-right: 6px;
+        vertical-align: 1px;
+        white-space: nowrap;
+      }
+
+      .callout {
+        border-left: 4px solid var(--accent);
+        background: var(--accent-soft);
+        padding: 12px 16px;
+        margin: 16px 0;
+      }
+      .callout.warn {
+        border-color: var(--warn-line);
+        background: var(--warn-bg);
+      }
+      .callout.danger {
+        border-color: var(--danger-line);
+        background: var(--danger-bg);
+      }
+      .callout > :first-child {
+        margin-top: 0;
+      }
+      .callout > :last-child {
+        margin-bottom: 0;
+      }
+      .callout strong.label {
+        display: block;
+        font-size: 13px;
+        letter-spacing: 0.06em;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        padding: 14px 16px;
+      }
+      .card h4 {
+        margin: 0 0 4px;
+        font-size: 16px;
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .card .id {
+        font-size: 12px;
+        color: var(--accent);
+        font-weight: 700;
+        border: 1px solid var(--accent);
+        padding: 0 5px;
+      }
+      .card p {
+        margin: 4px 0 0;
+        font-size: 14px;
+      }
+      .card .where {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .tbl {
+        overflow-x: auto;
+        margin: 12px 0;
+        border: 1px solid var(--line);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        background: var(--surface);
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      figure {
+        margin: 16px 0;
+      }
+      .fig-scroll {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .fig-scroll svg {
+        display: block;
+        min-width: 760px;
+        width: 100%;
+        height: auto;
+      }
+      figcaption {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+      svg .zone {
+        fill: var(--fig-zone);
+        stroke: var(--accent);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 4;
+      }
+      svg .box {
+        fill: var(--fig-box);
+        stroke: var(--ink);
+        stroke-width: 1.5;
+      }
+      svg .box.key {
+        stroke: var(--accent);
+        stroke-width: 2.5;
+      }
+      svg .box.store {
+        fill: var(--fig-kv);
+        stroke: var(--fig-kv-line);
+        stroke-width: 2;
+      }
+      svg .t1 {
+        fill: var(--ink);
+        font-family: var(--font);
+        font-size: 15px;
+        font-weight: 700;
+      }
+      svg .t2 {
+        fill: var(--muted);
+        font-family: var(--font);
+        font-size: 12.5px;
+      }
+      svg .tz {
+        fill: var(--accent);
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 700;
+      }
+      svg .lbl {
+        fill: var(--ink);
+        font-family: var(--font);
+        font-size: 12px;
+        paint-order: stroke;
+        stroke: var(--bg);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+      }
+      svg .arrow {
+        stroke: var(--ink);
+        stroke-width: 1.6;
+        fill: none;
+      }
+      svg .arrow.deploy {
+        stroke: var(--accent);
+        stroke-width: 2;
+      }
+      svg .arrow.login {
+        stroke-dasharray: 5 4;
+        stroke: var(--muted);
+      }
+      svg .head {
+        fill: var(--ink);
+      }
+      svg .head.deploy {
+        fill: var(--accent);
+      }
+      svg .head.login {
+        fill: var(--muted);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 20px;
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      .legend span::before {
+        content: "";
+        display: inline-block;
+        width: 26px;
+        height: 0;
+        border-top: 2px solid var(--ink);
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .legend span.deploy::before {
+        border-color: var(--accent);
+      }
+      .legend span.login::before {
+        border-top-style: dashed;
+        border-color: var(--muted);
+      }
+
+      a.term {
+        color: inherit;
+        text-decoration: underline dotted var(--accent);
+        text-underline-offset: 3px;
+        text-decoration-thickness: 2px;
+      }
+      a.term:hover {
+        color: var(--accent);
+      }
+      dl.glossary {
+        display: grid;
+        grid-template-columns: minmax(150px, 220px) 1fr;
+        margin: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      dl.glossary dt,
+      dl.glossary dd {
+        padding: 10px 12px 10px 0;
+        border-bottom: 1px solid var(--line);
+        margin: 0;
+      }
+      dl.glossary dt {
+        font-weight: 700;
+      }
+      dl.glossary dt small {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      dl.glossary dd p {
+        margin: 0;
+      }
+      dl.glossary dd .ref {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      dl.glossary dt:target,
+      dl.glossary dt:target + dd {
+        background: var(--accent-soft);
+      }
+
+      .check {
+        list-style: none;
+        padding: 0;
+        margin: 8px 0;
+      }
+      .check li {
+        border-bottom: 1px solid var(--line);
+        padding: 8px 0;
+      }
+      .check label {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        cursor: pointer;
+      }
+      .check input {
+        margin-top: 6px;
+        width: 18px;
+        height: 18px;
+        accent-color: var(--accent);
+        flex: none;
+      }
+      .check .sub {
+        display: block;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .progress {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .blank {
+        display: inline-block;
+        min-width: 9em;
+        border-bottom: 1px solid var(--ink);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      pre {
+        background: var(--code-bg);
+        padding: 12px 14px;
+        overflow-x: auto;
+        font-size: 13.5px;
+        line-height: 1.6;
+        margin: 8px 0;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        word-break: normal;
+      }
+
+      details {
+        border: 1px solid var(--line);
+        padding: 8px 14px;
+        margin: 12px 0;
+        background: var(--surface);
+      }
+      details summary {
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 14px;
+      }
+
+      footer {
+        margin-top: 56px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 16px;
+          padding: 20px 16px 64px;
+        }
+        nav.toc {
+          position: static;
+          border-left: 0;
+          border-top: 3px solid var(--accent);
+          padding: 12px 0 0;
+        }
+        .cards {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        h1 {
+          font-size: 26px;
+        }
+        dl.glossary {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        dl.glossary dt {
+          border-bottom: 0;
+          padding-bottom: 0;
+        }
+      }
+      @media print {
+        nav.toc {
+          display: none;
+        }
+        .layout {
+          display: block;
+          padding: 0;
+        }
+        section {
+          break-inside: avoid-page;
+        }
+        .fig-scroll svg {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <!-- 書き方: 目次。章を消したら行も消し、番号は CSS が振り直す。読む時間の合計も直す（目安: 1 章 5 分・2〜4 章 各 10 分・5 章 5 分・6 章 10 分・7 章 3 分） -->
+      <nav class="toc" aria-label="目次">
+        <p>読む順（合計 約 {{合計の分}} 分）</p>
+        <ol>
+          <li><a href="#purpose"><span class="t">何のシステムか</span><span class="m">5 分</span></a></li>
+          <li><a href="#shape"><span class="t">全体の形</span><span class="m">10 分</span></a></li>
+          <li><a href="#flows"><span class="t">主な流れ</span><span class="m">10 分</span></a></li>
+          <li><a href="#run"><span class="t">手元で動かす</span><span class="m">10 分</span></a></li>
+          <li><a href="#rules"><span class="t">触ると壊れること</span><span class="m">5 分</span></a></li>
+          <li><a href="#handover"><span class="t">引き継ぐ権限と期限</span><span class="m">10 分</span></a></li>
+          <li><a href="#unknowns"><span class="t">まだ決まっていないこと</span><span class="m">3 分</span></a></li>
+          <li><a href="#terms"><span class="t">用語</span><span class="m">必要なとき</span></a></li>
+          <li><a href="#next"><span class="t">次に読むもの</span><span class="m">—</span></a></li>
+        </ol>
+      </nav>
+
+      <main>
+        <header class="hero">
+          <p class="eyebrow">HANDOVER GUIDE ・ 最初に読む資料</p>
+          <h1>{{システム名}} 引継ぎガイド</h1>
+          <!-- 書き方: 1 文目は「何をするシステムか」を利用者の言葉で。2 文目はこの資料の役割（固定の文でよい） -->
+          <p class="lead">
+            {{何をするシステムかを 1 文で}}
+            この資料は、<strong>新しい担当者が最初の 1 時間で全体をつかむ</strong>ためのものです。細かいことは「次に読むもの」の資料に任せています。
+          </p>
+          <dl class="meta">
+            <dt>元にした資料</dt>
+            <dd>コードの地図帳 <code>docs/code-atlas/</code>（検証したコード {{地図帳の検証リビジョンの先頭 7 文字}}・{{地図帳の日付}}）・{{ほかに使った資料}}</dd>
+            <dt>作った日</dt>
+            <dd>{{作った日}}（リポジトリの {{トランク名}} は {{HEAD の先頭 7 文字}}）</dd>
+            <dt>読む人の前提</dt>
+            <dd>{{読み手の前提（例: Web の基礎・Git・TypeScript の読み書きができる。クラウドの各サービスは知らなくてよい）}}（分からない言葉は<a href="#terms">用語</a>へ）</dd>
+            <dt>食い違ったら</dt>
+            <dd>この資料より、地図帳が正しい。地図帳より、コードが正しい</dd>
+          </dl>
+        </header>
+
+        <!-- 1 ============================================================ -->
+        <section id="purpose" aria-labelledby="h-purpose">
+          <h2 id="h-purpose"><span class="num">1</span>何のシステムか<span class="time">5 分</span></h2>
+          <p class="why">図を見る前に「誰が・何のために」使うのかを押さえます。</p>
+          <!-- 書き方: カードは 4 枚（目的・使う人・規模・制約）。制約はお金・性能・法令など、設計を縛っているものを 1 つか 2 つ。無ければ「規模」までの 3 枚にする -->
+          <div class="cards">
+            <div class="card">
+              <h4>目的</h4>
+              <p>{{目的}}</p>
+            </div>
+            <div class="card">
+              <h4>使う人</h4>
+              <p>{{利用者と人数。役割で分かれるなら役割ごとに}}</p>
+            </div>
+            <div class="card">
+              <h4>規模</h4>
+              <p>{{地図帳の index.md の「規模」を言い換える。製品のコードの行数と主な言語}}</p>
+            </div>
+            <div class="card">
+              <h4>{{制約の見出し（例: お金の制約）}}</h4>
+              <p>{{制約}}</p>
+            </div>
+          </div>
+
+          <h3>使われ方（{{段階の数}} つの段階）</h3>
+          <!-- 書き方: 現役の仕様の「主な利用の流れ」を、.who（誰が）を付けた番号付きの手順に。3〜6 段 -->
+          <ol class="steps">
+            <li><span class="who">{{誰が}}</span>{{何をする}}</li>
+          </ol>
+        </section>
+
+        <!-- 2 ============================================================ -->
+        <section id="shape" aria-labelledby="h-shape">
+          <h2 id="h-shape"><span class="num">2</span>全体の形<span class="time">10 分</span></h2>
+          <p class="why">何がどこにあって、どうつながっているか。システムは {{部品の数}} つの部品でできています。</p>
+
+          <!-- 書き方: 地図帳の図 A を references/figure-guide.md の決まりで SVG に描き直す。Mermaid は使わない（外部のスクリプトが要るため） -->
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 1000 {{高さ}}" role="img" aria-labelledby="figA-title figA-desc">
+                <title id="figA-title">{{システム名}} の構成図</title>
+                <desc id="figA-desc">{{図の内容を文で（読み上げ用）}}</desc>
+                <defs>
+                  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" class="head" />
+                  </marker>
+                  <marker id="ahd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" class="head deploy" />
+                  </marker>
+                  <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" class="head login" />
+                  </marker>
+                </defs>
+                {{箱と矢印（figure-guide.md）}}
+              </svg>
+            </div>
+            <figcaption>図 1. 構成。{{図の読み方を 1 文で}}。地図帳の図 A を言い換えたもの。</figcaption>
+            <div class="legend" aria-hidden="true">
+              <span>{{実線の意味}}</span><span class="deploy">{{青の線の意味}}</span><span class="login">{{点線の意味}}</span>
+            </div>
+          </figure>
+
+          <!-- 書き方: 図だけでは分からない「設計の芯」を 3〜5 個。データの置き場所・動くサーバーはどれか・認証の置き場所・本番に出る道 -->
+          <div class="callout">
+            <strong class="label">押さえる点</strong>
+            <ul>
+              <li>{{押さえる点}}</li>
+            </ul>
+          </div>
+
+          <h3>{{部品の数}} つの部品（地図帳の「区画」）</h3>
+          <p class="why">{{区画の ID の範囲（例: S01〜S04）}} は地図帳の区画の番号です。地図帳を読むときの目印にしてください。</p>
+          <!-- 書き方: 製品の実行に関わる区画だけをカードに。役割は 1〜2 文、場所と行数は地図帳の区画の一覧から -->
+          <div class="cards">
+            <div class="card">
+              <h4><span class="id">{{区画 ID}}</span>{{区画の名前}}</h4>
+              <p>{{役割}}</p>
+              <p class="where">場所 <code>{{パス}}</code> ・約 {{行数}} 行</p>
+            </div>
+          </div>
+          <p class="why" style="margin-top: 10px">{{製品の動きに関わらない区画（文書・開発の道具など）があれば 1 文で}}</p>
+        </section>
+
+        <!-- 3 ============================================================ -->
+        <section id="flows" aria-labelledby="h-flows">
+          <h2 id="h-flows"><span class="num">3</span>主な流れ<span class="time">10 分</span></h2>
+          <p class="why">
+            {{地図帳の「主要フローの選び方」で選んだ理由を 1 文で}}（地図帳の図 B）。障害の調査や機能追加では、まずどの流れに当たるかを考えます。
+          </p>
+
+          <!-- 書き方: 地図帳の図 B ごとに 1 つ（最大 2 つ）。シーケンス図は描かず、.who を付けた番号付きの手順にする（5〜9 段）。
+               最後に「失敗したとき」（warn）か「覚えておくこと」（通常）の囲みを 1 つ -->
+          <h3>流れ ①　{{流れの名前}}</h3>
+          <p class="why">{{この流れがなぜ大事か（例: 本番に出る唯一の道）}}</p>
+          <ol class="steps">
+            <li><span class="who">{{誰が・どの部品が}}</span>{{何をする}}</li>
+          </ol>
+          <div class="callout warn">
+            <strong class="label">失敗したとき</strong>
+            <ul>
+              <li>{{失敗したときに何が起き、何が起きないか}}</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 4 ============================================================ -->
+        <section id="run" aria-labelledby="h-run">
+          <h2 id="h-run"><span class="num">4</span>手元で動かす<span class="time">10 分</span></h2>
+          <p class="why">最初の日にやること。{{開発環境（例: DevContainer の中で行う）}}</p>
+
+          <h3>まず、テストが通ることを確かめる</h3>
+          <!-- 書き方: 地図帳の「コマンド」と README・CLAUDE.md から、最初の日に打つものだけ（5〜6 行）。全部は載せない -->
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr><th>目的</th><th>コマンド</th><th>補足</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>{{目的}}</td><td><code>{{コマンド}}</code></td><td>{{補足}}</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 書き方: 手元で本番に近い形で動かす手順があれば pre で 3〜5 行。秘密の値は「自分で入れる」とだけ書き、置き場所は 6 章へ送る -->
+          <h3>{{本番に近い形で動かす（あれば）}}</h3>
+          <pre><code>{{コマンド}}</code></pre>
+
+          <!-- 書き方: 本番への出し方。「どの操作で本番に出るか」「手元から出さない」を太字で -->
+          <div class="callout danger">
+            <strong class="label">本番への出し方</strong>
+            <p>{{本番に出る道}}</p>
+          </div>
+        </section>
+
+        <!-- 5 ============================================================ -->
+        <section id="rules" aria-labelledby="h-rules">
+          <h2 id="h-rules"><span class="num">5</span>触ると壊れること<span class="time">5 分</span></h2>
+          <p class="why">新しい担当者がいちばん踏みやすいものを {{件数}} つ。全部は地図帳の <code>conventions.md</code> にあります。</p>
+          <!-- 書き方: 地図帳の index.md「必ず守る規約（上位 5 つ）」を、規約の ID を出さずに 3 列で言い換える。
+               「なぜ壊れるか」は conventions.md の理由から。とくに「手元では動くのに本番だけ壊れる」ものを先に -->
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr><th>やってはいけないこと</th><th>なぜ壊れるか</th><th>代わりにすること</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>{{やってはいけないこと}}</td><td>{{なぜ壊れるか}}</td><td>{{代わりにすること}}</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 6 ============================================================ -->
+        <!-- 書き方: 引継ぎの範囲が「開発だけ」なら、この章と目次の行を消してよい（そのときは 7 章以降の番号は CSS が振り直す） -->
+        <section id="handover" aria-labelledby="h-handover">
+          <h2 id="h-handover"><span class="num">6</span>引き継ぐ権限と期限<span class="time">10 分</span></h2>
+          <p class="why">
+            コードを読んでも分からず、引継ぎでいちばん漏れやすいところです。前任者と一緒に、上から順に付け替えてください。<strong>secret の値はこの資料にもチャットにも書きません</strong>（名前と置き場所だけ）。
+          </p>
+          <p class="progress" id="progress" aria-live="polite"></p>
+          <!-- 書き方: 外部サービスごとに 1 行。「何の権限を」「何を扱えること」を書く。secret は名前だけ。
+               data-key は英小文字とハイフンで、行ごとに違う値にする。最後の 2 行（失敗に気づく設定・期限をカレンダーへ）は残す -->
+          <ul class="check" id="checklist">
+            <li>
+              <label><input type="checkbox" data-key="{{キー}}" />
+                <span>{{サービス}}：{{権限}}
+                  <span class="sub">{{扱えるようにするもの（名前だけ）}}</span>
+                </span>
+              </label>
+            </li>
+            <li>
+              <label><input type="checkbox" data-key="notice" />
+                <span>{{失敗や障害の知らせが新しい担当者に届く設定}}
+                  <span class="sub">{{知らせが今どこに届いているか}}</span>
+                </span>
+              </label>
+            </li>
+            <li>
+              <label><input type="checkbox" data-key="calendar" />
+                <span>下の「期限のあるもの」を、自分のカレンダーに入れ直した
+                  <span class="sub">前任者のカレンダーに入っているだけでは、誰も気づかない。</span>
+                </span>
+              </label>
+            </li>
+          </ul>
+          <p>前任者 <span class="blank">（名前）</span>　後任者 <span class="blank">（名前）</span>　付け替えた日 <span class="blank">（日付）</span></p>
+
+          <h3>期限のあるもの（切れると止まる）</h3>
+          <!-- 書き方: 運用の文書の「定期的な作業」から、期限が切れると止まるもの。いちばん影響の大きいものを先頭に太字で -->
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr><th>もの</th><th>切れると</th><th>期限の確かめ方</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>{{もの}}</td><td>{{切れると}}</td><td>{{確かめ方}}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>更新の手順は <code>docs/operations.md</code> の「{{節の名前}}」にあります。</p>
+
+          <!-- 書き方: ダッシュボード側で「変えると壊れる設定」があれば 2〜5 個。無ければ details ごと消す -->
+          <details>
+            <summary>壊しやすい設定（ダッシュボード側）</summary>
+            <ul>
+              <li>{{設定と、変えると何が起きるか}}</li>
+            </ul>
+          </details>
+        </section>
+
+        <!-- 7 ============================================================ -->
+        <section id="unknowns" aria-labelledby="h-unknowns">
+          <h2 id="h-unknowns"><span class="num">7</span>まだ決まっていないこと<span class="time">3 分</span></h2>
+          <p class="why">前任者も確かめていないことです。引き継いだら、決めるか確かめるかしてください。</p>
+          <!-- 書き方: 運用の文書の「確かめること（未決）」と、地図帳の「未探索」のうち人が決める・確かめるもの。3〜6 個 -->
+          <ul>
+            <li><strong>{{何が}}</strong>：{{何が分かっていないか・何を決めるか}}</li>
+          </ul>
+        </section>
+
+        <!-- 8 ============================================================ -->
+        <section id="terms" aria-labelledby="h-terms">
+          <h2 id="h-terms"><span class="num">8</span>用語<span class="time">必要なとき</span></h2>
+          <p class="why">一般的な定義ではなく、<strong>このシステムで何をしているか</strong>を書いています。詳しくは公式の文書へ。</p>
+
+          <!-- 書き方: references/writing-rules.md の「用語の選び方」で選ぶ（目安 10〜16 個）。id は t- で始める。
+               本文で初めて出てくる所を <a class="term" href="#t-…">…</a> にする。たとえ（門番・通行証など）は小見出し（small）に -->
+          <h3>使っている技術</h3>
+          <dl class="glossary">
+            <dt id="t-{{キー}}">{{名前}}<small>{{ひとことで}}</small></dt>
+            <dd>
+              <p>{{このシステムで何をしているか（1〜3 文）}}</p>
+              <p class="ref"><a href="{{公式の文書の URL}}">公式の文書</a></p>
+            </dd>
+          </dl>
+
+          <!-- 書き方: 地図帳の glossary.md から、画面・会議・コメントで出てくるのに意味が分かりにくい言葉と、「同じ名前で別のもの」。4〜8 個 -->
+          <h3>このシステムの言葉</h3>
+          <dl class="glossary">
+            <dt>{{言葉}}<small>{{コード上の名前など}}</small></dt>
+            <dd><p>{{意味}}</p></dd>
+          </dl>
+        </section>
+
+        <!-- 9 ============================================================ -->
+        <section id="next" aria-labelledby="h-next">
+          <h2 id="h-next"><span class="num">9</span>次に読むもの</h2>
+          <p class="why">ここから先は、知りたいことに合わせて 1 つずつ開きます（全部を読む必要はありません）。</p>
+          <!-- 書き方: リポジトリにある文書だけ（check-handover.sh がパスの実在を確かめる） -->
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr><th>知りたいこと</th><th>読むもの</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>部品の中身・変えたときの波及</td><td><code>docs/code-atlas/index.md</code> から各区画のページ</td></tr>
+                <tr><td>守るべき決まりの全部</td><td><code>docs/code-atlas/conventions.md</code></td></tr>
+                <tr><td>{{知りたいこと}}</td><td><code>{{パス}}</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer>
+          <p>
+            この資料は、コードの地図帳（<code>docs/code-atlas/</code>）を人向けに言い換えたものです。正本は地図帳とコードで、この資料は手で直さず作り直します（<code>/handover-guide</code>）。
+            地図帳の検証リビジョン {{先頭 7 文字}}（{{地図帳の日付}}）の時点の内容です。チェックの状態はこのブラウザの中にだけ残ります。
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var KEY = "{{システム名}}-handover-checks";
+        var boxes = Array.prototype.slice.call(
+          document.querySelectorAll("#checklist input[type=checkbox]"),
+        );
+        var progress = document.getElementById("progress");
+        if (!progress || boxes.length === 0) return;
+        var saved = {};
+        try {
+          saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {};
+        } catch (e) {
+          saved = {};
+        }
+        function render() {
+          var done = boxes.filter(function (b) {
+            return b.checked;
+          }).length;
+          progress.textContent = "付け替え済み " + done + " / " + boxes.length;
+        }
+        boxes.forEach(function (b) {
+          b.checked = !!saved[b.dataset.key];
+          b.addEventListener("change", function () {
+            saved[b.dataset.key] = b.checked;
+            try {
+              localStorage.setItem(KEY, JSON.stringify(saved));
+            } catch (e) {
+              /* 保存できない環境では、その場の表示だけ */
+            }
+            render();
+          });
+        });
+        render();
+      })();
+    </script>
+  </body>
+</html>
