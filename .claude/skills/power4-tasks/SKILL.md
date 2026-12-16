@@ -45,7 +45,8 @@ argument-hint: "[機能名 / 空（docs/spec から自動検出）]"
 
 ## step4: TASK-*.md の作成（自己完結させる）
 - 出力先 `docs/tasks/{機能名}/`（無ければ `mkdir -p`）。**beam4 のタスクテンプレ形式を踏襲**（beam4-tasks のテンプレートは**リポジトリ直下 `.claude/skills/beam4-tasks/templates/` → 無ければ `~/.claude/skills/beam4-tasks/templates/`** の順で解決して読む）。
-- 各 TASK に: task_id（`TASK-XXXX`）・タイプ（TDD/DIRECT）・**カバーする FR/NFR/AC ID**・依存・実装詳細・テスト要件・SP・信頼性レベル。
+- 各 TASK に: task_id（`TASK-XXXX`）・タイプ（TDD/DIRECT）・**カバーする FR/NFR/AC ID**・依存・完了条件・実装詳細・テスト要件・SP・信頼性レベル。
+- **完了条件にセキュリティを含める**: テンプレートにある**セキュリティの行（該当する P0 に違反していない／P1 の逸脱は理由を明記）は消さずに残す**（`ai-security-guardrails.md` の決まり）。そのタスクに特に関わる P0 があれば、規則 ID（例：`P0-AUTH-3`）を書き添える。
 - **★自己完結化**: understanding-brief の **該当する INT（接続先の実シグネチャ）と踏襲規約**を、各 TASK の実装詳細に**埋め込む**（実装エンジンが TASK ファイルだけで正しく統合できるように）。
 - **列挙を含む要件は項目単位で明記**（「N項目表示」なら全項目を列挙）。
 
