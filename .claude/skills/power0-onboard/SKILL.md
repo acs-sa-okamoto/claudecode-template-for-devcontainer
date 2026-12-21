@@ -1,6 +1,6 @@
 ---
 name: power0-onboard
-description: 既存・レガシーリポジトリを power ワークフロー（および人間）が安全に作業できる状態に整える準備スキル（power 工程0）。「power0」「レガシーを準備」「既存システムを power 用に整える」「DevContainer を作って動かせるように」「リポジトリの準備」という場面で使用してください。クローン済みリポジトリ（cwd）に対し、①スタック検出→DevContainer 生成（power の土台＝Claude Code・gh のログイン共有・gh-stack・sqlite3 は、どのリポジトリでも同じローカル feature `power-base` で必ず入れる）、②依存導入・ビルド・既存テスト green 化・実行確認、③挙動ベースライン（characterization/golden-master テスト＝回帰ネット）を半自動で用意、④CLAUDE.md（コマンド表）を確定、を行います。DevContainer 生成の都合で「コンテナ外 Stage1 → Reopen in Container → コンテナ内 Stage2」の2ステージ・再開可能。ドキュメント（全体像の地図）は書きません（それは power2 が code-atlas を呼んで、コードの地図帳 docs/code-atlas/ にする）。自動で解決できない所は人間向けに明示案内します（ジュニアが詰まらないように）。
+description: 既存・レガシーリポジトリを power ワークフロー（および人間）が安全に作業できる状態に整える準備スキル（power 工程0）。「power0」「レガシーを準備」「既存システムを power 用に整える」「DevContainer を作って動かせるように」「リポジトリの準備」という場面で使用してください。クローン済みリポジトリ（cwd）に対し、①スタック検出→DevContainer 生成（power の土台＝Claude Code・gh のログイン共有・gh-stack・sqlite3 は、どのリポジトリでも同じローカル feature `power-base` で必ず入れる）、②依存導入・ビルド・既存テスト green 化・実行確認、③挙動ベースライン（characterization/golden-master テスト＝回帰ネット）を半自動で用意、③-2 部品表（SBOM・CBOM）の基準を bom スキルで作る、④CLAUDE.md（コマンド表）を確定、を行います。DevContainer 生成の都合で「コンテナ外 Stage1 → Reopen in Container → コンテナ内 Stage2」の2ステージ・再開可能。ドキュメント（全体像の地図）は書きません（それは power2 が code-atlas を呼んで、コードの地図帳 docs/code-atlas/ にする）。自動で解決できない所は人間向けに明示案内します（ジュニアが詰まらないように）。
 allowed-tools: Read, Glob, Grep, Bash, Task, Write, Edit, AskUserQuestion, Skill, TodoWrite
 argument-hint: "[空（cwd のリポジトリを準備）]"
 ---
@@ -19,7 +19,7 @@ argument-hint: "[空（cwd のリポジトリを準備）]"
 
 # context
 - 対象リポジトリ: `pwd`（クローン済み前提）
-- 生成/整備物: `.devcontainer/` / `CLAUDE.md` / characterization テスト（例 `test/characterization/`）
+- 生成/整備物: `.devcontainer/` / `CLAUDE.md` / characterization テスト（例 `test/characterization/`）/ 部品表（`docs/bom/`・`scripts/bom/`・`.github/workflows/bom.yml`。bom スキルが作る）
 - power が読むドキュメント出力先: プロジェクトルートの `CLAUDE.md`
 
 ---
@@ -180,13 +180,20 @@ argument-hint: "[空（cwd のリポジトリを準備）]"
 - 選ばれた対象に **golden-master / characterization テスト**を生成する: 現行コードに代表入力を与え、**出力を記録して固定**するテスト。テストランナーが無ければ最小構成を用意する。
 - **明示する**: これは**現行挙動（バグ含む）を固定**するもので**網羅ではない**（回帰ネット）。**power6 の回帰ガードがこれを使う**。
 
+## step5-2 (Stage 2): 部品表（SBOM・CBOM）の基準
+- **何のためか:** 依存の一覧（SBOM）と暗号の棚卸し（CBOM）を、機能を足す前の基準として作る。以後は power6 が機能ごとに更新し、PR で CI が古くないかを知らせる。
+- **入れるかどうか:** 既に `docs/bom/bom.config.json` があれば飛ばす（台本が古ければ `/bom upgrade` を案内する）。他人のリポジトリへの貢献（fork）なら、bom スキルが入れるかどうかを尋ねる（既定は入れない）。
+- **実行:** `Skill(skill="bom", args="init")`。作成者の名前（チーム名）は bom が尋ねる。
+- **Git コミット**: `docs/bom/`・`scripts/bom/`・`.github/workflows/bom.yml` と、整形・Lint の対象から外した設定だけを `git commit -m "power0: add SBOM/CBOM"`（Stage 2 の成果のコミットと分ける）。
+- 暗号の棚卸しで 🟡・🔴 にした項目と、弱いとされる暗号は、step7 の「未解決（人間対応）項目」に入れる。
+
 ## step6 (Stage 2): CLAUDE.md 確定
 - 確定した build/test/typecheck/lint/起動/characterization 実行コマンド・スタック・（判明した範囲の）規約を `CLAUDE.md` に確定する（`templates/claude-md-template.md` の形式）。
 - characterization テストの場所・実行方法も記載する。
 - **Git コミット（Stage 2 の成果）**: git 管理下なら、characterization テスト・確定した `CLAUDE.md`・依存 lockfile 等をコミットする（`git commit -m "power0: onboard stage2"`）。**power1 が分岐する前に作業ツリーを clean に保つ**。
 
 ## step7: 完了報告
-- 準備状態サマリー: ビルド/テスト green・起動可否・characterization {N} 件・CLAUDE.md コマンド確定・`.devcontainer` 有無・**土台（gh のログイン名・gh-stack・sqlite3・Claude Code）**・（ui-shots を入れた場合）`ui-shots --check` の結果。
+- 準備状態サマリー: ビルド/テスト green・起動可否・characterization {N} 件・CLAUDE.md コマンド確定・`.devcontainer` 有無・**土台（gh のログイン名・gh-stack・sqlite3・Claude Code）**・（ui-shots を入れた場合）`ui-shots --check` の結果・（部品表を入れた場合）SBOM の部品の数・CBOM の項目の数と 🟡・🔴 の数。
 - （ui-shots を入れた場合）`.gitignore` に掛かっていたため `-f` で git に入れたファイルがあれば、そのファイルと掛かっていた決まり（`.gitignore:124:package-lock.json` のような形）。
 - **未解決（人間対応）項目**を一覧で示す。
 - 次工程の案内: **`/power`（機能追加）** または **`/power1-scope`**。

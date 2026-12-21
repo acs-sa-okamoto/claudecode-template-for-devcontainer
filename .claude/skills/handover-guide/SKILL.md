@@ -81,6 +81,7 @@ A="${B%/*}/code-atlas"                                       # 隣にある code
 | `docs/spec/current/` の非機能・制約の節 | お金・性能・対象の環境の制約（`grep -n "非機能\|制約"` で探す） |
 | `docs/operations.md` | 環境変数・外部サービスの設定・定期的な作業・確かめること（範囲が「開発だけ」なら確かめることだけ） |
 | `README.md`・`CLAUDE.md` | 開発のコマンド・デプロイの節 |
+| `docs/bom/crypto-inventory.json`（あれば） | `scope` が `platform` の項目と、`assetType` が `related-crypto-material`・`certificate` の項目（6 章の権限と期限。範囲が「開発だけ」なら読まない） |
 
 読みながら、`references/writing-rules.md` の「章ごとの取るところ」の表に沿って、章ごとの材料をメモ（TodoWrite でよい）にしておく。
 

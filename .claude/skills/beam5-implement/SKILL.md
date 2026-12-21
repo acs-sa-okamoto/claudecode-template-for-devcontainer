@@ -252,6 +252,12 @@ argument-hint: "[TASK-ID / Phase N / 空（全実装）]"
 
   - **ゲート: ❌ が 1 件でもあれば DoD 未達**。AskUserQuestion で「不足を追加実装 / 別タスク化して残課題に記録 / 許容（理由を明記）」を確認し、許容以外は解消してから完了報告する
 
+- **部品表（SBOM・CBOM）**
+  - **実行:** `docs/bom/bom.config.json` が無ければ `Skill(skill="bom", args="init")`、あれば `Skill(skill="bom", args="update")`。依存の一覧（SBOM）と暗号の棚卸し（CBOM）を作り、PR で古くないかを知らせる CI（`.github/workflows/bom.yml`）を入れる。作成者の名前は「{要件名} 開発チーム」を既定にして bom に渡す。
+  - **見ること:** 暗号の棚卸しで、設計（`docs/spec/{要件名}/`）に無い暗号・弱いとされる暗号・暗号の自前実装（P0-CRYPTO-1）が見つかったら、DoD の P0 の確認で扱う。🟡・🔴 の項目は完了報告の残課題に入れる。
+  - **Git:** `Skill(skill="beam-sync", args="{要件名} beam5-bom")` で、最上位のフェーズ（UI の磨き上げがあればその上）に**部品表だけの PR** を積む（機能の差分と混ぜない）。
+  - **CLI・ライブラリでも行う**（依存と暗号はどの種類のシステムにもある）。
+
 - **Definition of Done の確認**
   - [ ] 対象タスクの完了条件を満たしている
   - [ ] test・typecheck・lint が成功している
@@ -260,6 +266,7 @@ argument-hint: "[TASK-ID / Phase N / 空（全実装）]"
   - [ ] **各実装フェーズで `/code-review` を通し CRITICAL/HIGH = 0**（残 LOW/MEDIUM は既知・許容として記録済み）
   - [ ] **UI の磨き上げ**（ブラウザで使う画面がある場合）: A 層 0・人間が review.html で承認済み（`docs/tasks/{要件名}/ui-polish-report.md`）
   - [ ] code-map.md が最新化されている
+  - [ ] **部品表**: `node scripts/bom/bom.mjs check` の 5 行がすべて ✅（SBOM・CBOM が最新・棚卸しに無い暗号の使用 0・場所のずれ 0）
   - [ ] **要件適合レポート（conformance-report.md）で全要件が ⭕ または正当な 🟢（❌ が 0 件）**
 
 - **TodoWrite 更新**: 実装フェーズを「completed」にマーク。未完了タスクがあれば残タスクとして記録
@@ -271,6 +278,7 @@ argument-hint: "[TASK-ID / Phase N / 空（全実装）]"
   - **各フェーズのレビュー結果**（CRITICAL/HIGH=0・残 LOW/MEDIUM 件数）
   - 要件適合の結果（⭕ {n} / 🟢 {n} / ❌ {n}。conformance-report.md へのリンク）
   - UI の磨き上げの結果（A 層の候補 最初 → 最後・直した数・提案・人間の確認。ui-polish-report.md へのリンク）
+  - 部品表: SBOM の部品の数・ライセンス不明の数、CBOM の項目の数と 🟡・🔴 の数、弱いとされる暗号（あれば）。PR の上の「SBOM・CBOM の確認」の要約欄を見るよう伝える
   - P0 遵守状況、P1 逸脱があれば理由
   - 未完了タスク・残課題（あれば）
   - 設計契約を変更した場合はその一覧

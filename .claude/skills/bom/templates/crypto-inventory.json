@@ -1,0 +1,21 @@
+{
+  "reviewed": "{{YYYY-MM-DD}}",
+  "scopeNote": "{{システム名}} が使う・持つ・設定する暗号のすべて。自分たちのコード（本番・ビルド・テスト）、依存ライブラリが提供する暗号、外部サービス（{{外部サービス}}）の中で {{システム名}} のために動く暗号・鍵・トークン、依存とワークフローの改ざん検知に使うハッシュを含める。外部サービスが自分のために内部で使う暗号（保管時の暗号化など）は、{{システム名}} から設定も確認もできないので含めない。secret の値は書かない（名前と置き場所だけ）。",
+  "items": [
+    {
+      "id": "cbom-serial-uuid",
+      "name": "乱数の UUID（部品表の完全版の通し番号）",
+      "assetType": "algorithm",
+      "scope": "build",
+      "purpose": "CI が main で作る部品表の完全版に、一意の通し番号（serialNumber）を付ける。安全性には頼らない（重ならないことだけが要る）",
+      "provider": "Node.js の crypto.randomUUID（scripts/bom の台本が呼ぶ）",
+      "locations": ["scripts/bom/lib/normalize.mjs"],
+      "confidence": "🔵",
+      "algorithm": {
+        "primitive": "drbg",
+        "cryptoFunctions": ["generate"],
+        "parameterSetIdentifier": "UUID version 4"
+      }
+    }
+  ]
+}

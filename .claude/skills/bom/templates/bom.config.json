@@ -1,0 +1,14 @@
+{
+  "author": "{{システム名}} 開発チーム",
+  "specVersion": "1.6",
+  "cdxgen": {
+    "version": "13.9.0",
+    "types": ["js"],
+    "exclude": [".beam/**", ".claude/**", ".devcontainer/**", "dist/**", "docs/**"],
+    "args": []
+  },
+  "scan": {
+    "include": [],
+    "exclude": []
+  }
+}
