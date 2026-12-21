@@ -1,4 +1,4 @@
-// bom スキルの台本の単体テスト（node --test .claude/skills/bom/tests/）。
+// bom スキルの台本の単体テスト（node --test .claude/skills/bom/tests/*.node-test.mjs）。
 // 台本は各リポジトリに写すので、テストはスキルの側にだけ置く。
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"

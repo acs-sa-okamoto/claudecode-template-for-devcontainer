@@ -200,7 +200,9 @@ mkdir -p scripts/bom && cp -r "$B/scripts/." scripts/bom/
 台本を直したら、スキルの側でテストを通してから写す。
 
 ```bash
-cd "$B" && node --test tests/*.test.mjs
+cd "$B" && node --test tests/*.node-test.mjs
 ```
 
-言語の規則（`scripts/lib/detect.mjs`）を足したら、`tests/detect.test.mjs` に「拾う行」と「飛ばす取り込みの行」のテストを足す。
+言語の規則（`scripts/lib/detect.mjs`）を足したら、`tests/detect.node-test.mjs` に「拾う行」と「飛ばす取り込みの行」のテストを足す。
+
+> テストのファイル名を `*.test.mjs`・`*.spec.mjs` にしない。スキルは各リポジトリの `.claude/skills/` に写されるため、Vitest の既定の拾い方（`**/*.{test,spec}.?(c|m)[jt]s?(x)`）に合う名前だと、そのリポジトリの `vitest` がこのテストまで拾い、`node:test` の書き方なので「No test suite found」で失敗する。
