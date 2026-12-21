@@ -21,3 +21,7 @@ skills/power/scripts/refresh-skills-from-template.sh
 skills/power2-understand/templates/code-map-template.md
 skills/power2-understand/references/code-map-diagrams.md
 skills/power2-understand/scripts/verify-code-map-evidence.sh
+
+# 2026-12-21 bom のテストを *.node-test.mjs に改名した（*.test.mjs だと各リポジトリの vitest が拾って失敗する）
+skills/bom/tests/detect.test.mjs
+skills/bom/tests/lib.test.mjs
