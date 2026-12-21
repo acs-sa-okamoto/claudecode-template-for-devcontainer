@@ -4,9 +4,8 @@
 「task-bridge」の本体一式です。製品コードの場所（プロジェクト直下の `src/`）を占有しないよう、
 このツールはここ（`.beam/dashboard/`）に**自己完結**で配置されています。
 
-- ローカル SQLite DB（プロジェクト＝テーブル）のタスクを Web UI で一覧表示
+- ローカル SQLite DB（プロジェクト＝テーブル）のタスクを Web UI で一覧表示（読み取り専用）
 - 実装スキルからの hook を受けて SSE でライブ更新し、ブラウザ通知（Web Notifications）で知らせる
-- 任意のタスクを個別／プロジェクト単位の一括登録で Notion に転送（full モード時）
 
 > 画面の見方・表示カラム・API・hook 連携などの**利用マニュアル**は
 > [../../task-bridge-manual.md](../../task-bridge-manual.md) を参照。
@@ -28,9 +27,9 @@
 ├── test/            # テスト（unit / e2e）
 ├── package.json     # 依存＋ビルド/テスト/起動スクリプト
 ├── tsconfig*.json / vite.config.ts / vitest.config.ts / playwright.config.ts / eslint.config.js
-├── run.sh           # 起動スクリプト（モード自動判定・未ビルドなら自動ビルド）
+├── run.sh           # 起動スクリプト（未ビルドなら自動ビルド）
 ├── dist/            # ビルド成果物（server + web）。post-create で生成（.gitignore）
-└── data/            # ダッシュボード専用メタ DB（app.db）。自動生成（.gitignore）
+└── data/            # ダッシュボード専用メタ DB（app.db: 通知 ON/OFF の設定）。自動生成（.gitignore）
 ```
 
 ## セットアップ / ビルド
@@ -53,9 +52,9 @@ pnpm build       # server + web を dist/ へ
 bash .beam/dashboard/run.sh          # どこからでも可（dist が無ければ自動ビルド）
 ```
 
-- **モード自動判定**: **このディレクトリの** `.env`（`.beam/dashboard/.env`）に `NOTION_API_TOKEN` と
-  `NOTION_PARENT_PAGE_ID` が両方あれば **full**（Notion 連携）、無ければ **view**（閲覧専用・画面上部にバッジ表示）。
+- 設定は不要（ゼロ設定で起動する）。変えたいときだけ下の「環境変数」を使う。
 - 既定ポート `3939`（`BEAM_DASHBOARD_PORT` で変更）。`http://localhost:3939/` で一覧表示。
+- 一覧は読み取り専用。ソース DB から消えたタスクは一覧からも消える。
 - ソース DB は `../../data/tasks.db` を**読み取り専用**で参照する（実装側の書き込みと安全に併存）。
   **まだ存在しない場合も空一覧（「表示できるタスクがありません。」）で起動**し、
   beam4 が DB を作成したら以降の読取で自動的に表示される。
@@ -64,7 +63,8 @@ bash .beam/dashboard/run.sh          # どこからでも可（dist が無けれ
 
 ## 環境変数（`.env` はこのディレクトリに置く）
 
-`.env.example` をコピーして `.env` を作成する（Git 管理外。コミット禁止）。
+すべて任意。既定値を変えたいときだけ、`.env.example` をコピーして `.env` を作成する（Git 管理外）。
+優先順は「環境変数 > `.env` > 既定値」。`.env` に今は使わない変数が残っていても無視される。
 
 ```bash
 cp .beam/dashboard/.env.example .beam/dashboard/.env
@@ -76,11 +76,9 @@ cp .beam/dashboard/.env.example .beam/dashboard/.env
 
 | 変数 | 説明 | 既定 |
 |---|---|---|
-| `NOTION_API_TOKEN` | Notion インテグレーションのトークン | （full モードに必須） |
-| `NOTION_PARENT_PAGE_ID` | プロジェクト DB を自動作成する親ページ ID | （full モードに必須） |
 | `SOURCE_DB_PATH` | ソース SQLite DB のパス（読取専用） | `../../data/tasks.db` |
 | `PORT` | Web サーバーのポート（`127.0.0.1` バインド） | `3939` |
-| `APP_DB_PATH` | アプリメタ DB のパス | `data/app.db` |
+| `APP_DB_PATH` | アプリメタ DB（通知 ON/OFF の設定）のパス | `data/app.db` |
 
 > 相対パスは**このディレクトリ（`.beam/dashboard/`）基準**で解決される（run.sh が CWD をここに固定して起動するため）。
 

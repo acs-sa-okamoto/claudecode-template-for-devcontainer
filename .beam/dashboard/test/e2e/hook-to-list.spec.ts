@@ -1,9 +1,10 @@
 // E2E: hook 受信 → 一覧反映（TASK-0026 / TC-E2E-01 / NFR-007・AC-01/02）。
 //
 // 【テスト目的】hook を複数件投入すると、投入したすべてのタスクが一覧へ反映されること
-//   （NFR-007 の 100% 成功）と、通知 ON 時にトースト発火（spawn スタブ）が走ることを確認する。
+//   （NFR-007 の 100% 成功）と、通知 ON 時に通知の発火（スタブ）が走ることを確認する。
 // 【テスト内容】3 タスクをソース DB に用意し、各 taskId で hook を POST → 一覧再読込。
-// 【期待される動作】3 行すべてが task-row として現れ、実 Notion / 実 powershell は呼ばれない。
+// 【期待される動作】3 行すべてが task-row として現れ、実 powershell は呼ばれない。
+//   一覧は読み取り専用で、行や見出しに操作ボタンは出ない。
 
 import { expect, test } from "@playwright/test"
 import { startTestServer, type TestServer } from "./fixtures.js"
@@ -41,12 +42,14 @@ test("TC-E2E-01: hook 複数件投入で全タスクが一覧に反映される�
     "タスクC",
   ])
 
-  // 通知 ON（既定）→ 5 秒集約後にトースト発火（spawn スタブ）が 1 回以上。
+  // 読み取り専用: 一覧に操作ボタンは無い。
+  await expect(page.locator("#task-list").getByRole("button")).toHaveCount(0)
+
+  // 通知 ON（既定）→ 5 秒集約後に通知の発火（スタブ）が 1 回以上。
   await expect
     .poll(() => server.calls.toastCounts.length, { timeout: 8000 })
     .toBeGreaterThan(0)
 
-  // EDGE-005: 実 Notion fetch / 実 powershell.exe は呼ばれていない。
-  expect(server.calls.createPage).toBe(0)
+  // 実 powershell.exe は呼ばれていない。
   expect(server.calls.realSpawn).toBe(0)
 })

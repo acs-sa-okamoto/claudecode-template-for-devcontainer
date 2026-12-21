@@ -106,7 +106,7 @@ ui-design …… 画面の設計（beam3・power3）と実装後の磨き上げ�
 - **フォルダ規約**: テンプレートのみ → `templates/`、他の参照ファイルも入る → `references/`、内部規約 → `rules/`
 - **コーディング原則**: `code-review/references/coding-principles.md`（技法 ID A〜E の語彙集。DRY⇔AHA の張力・LLM の典型逸脱を含む）。**tdd-implement の Refactor と code-review の H/I レンズの共通出典**
 - **スキル参照の解決順**: リポジトリ直下 `.claude/skills/` → `~/.claude/skills/`（repo 同梱が基本。マウントは使わない）
-- **tasks.db**: スキーマの正は beam4（テーブル=要件名/機能名・status 4値・notion_sync_status 5値・JST）。ダッシュボード（`.beam/dashboard/`）が可視化
+- **tasks.db**: スキーマの正は beam4（テーブル=要件名/機能名・status 4値・JST）。ダッシュボード（`.beam/dashboard/`）が読み取り専用で可視化
 - **セキュリティ**: `docs/rule/ai-security-guardrails.md` の P0 は絶対遵守（レガシーには power0 が配置）。**AI 生成コードは人間がレビューし、最終責任を持つ。AI は最終承認者ではない**
 
 ## 更新・配布の手順

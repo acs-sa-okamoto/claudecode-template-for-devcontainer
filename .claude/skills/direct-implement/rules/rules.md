@@ -50,7 +50,7 @@ DIRECT タスク = 環境構築・設定ファイル作成・依存インスト�
 ## tasks.db との連携
 
 - 開始時: 対象タスクを `status = 'in_progress'`
-- verify 完了（動作確認OK）時: `status = 'done'`、`update_badge = 1`、TASK ファイルに完了マーク
+- verify 完了（動作確認OK）時: `status = 'done'`、TASK ファイルに完了マーク（`update_badge` は指定しない。以前の版の Notion 連携用の列で、新しいテーブルには無い）
 - 日時は JST（`datetime('now', '+9 hours')`）。`sqlite3` が無ければ overview.md のチェックボックスで管理
 
 ## ダッシュボードへのライブ通知（任意・best-effort）

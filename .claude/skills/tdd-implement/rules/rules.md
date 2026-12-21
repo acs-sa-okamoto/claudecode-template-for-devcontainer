@@ -85,7 +85,7 @@
 ## tasks.db との連携
 
 - 実装開始時: 対象タスクを `status = 'in_progress'`
-- verify 完了時（完全達成）: `status = 'done'`、`update_badge = 1`
+- verify 完了時（完全達成）: `status = 'done'`（`update_badge` は指定しない。以前の版の Notion 連携用の列で、新しいテーブルには無い）
 - 検証で未達なら `in_progress` のまま、不足を verify-report.md と memo.md に記録
 - 日時は JST（`datetime('now', '+9 hours')`）。`sqlite3` が無い環境では status 更新を省略し、overview.md のチェックボックスで管理
 

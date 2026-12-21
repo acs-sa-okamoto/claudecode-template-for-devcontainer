@@ -185,7 +185,7 @@ argument-hint: "[TASK-ID / Phase N / 空（全実装）]"
      - ※ code-review は P0/P1・coding-principles（H/I）・build-hygiene（L）を自前で読み込むため、beam5 側の準備は不要。差分が `package.json`・設定・CI・`.devcontainer` 等を触る場合は観点 L も自動で効く。
      - **★順序を入れ替えないこと（機械的検査が先）**: このゲートに入る時点で、サブエージェントが build / 全test / typecheck / lint を通して green にしている。**AI が書いたコードを同じ AI がレビューすると同じ盲点が入る**ため、レビューは機械的検査の**代わりにはならない**。必ず「機械的検査 green → AI レビュー」の順で回し、テストが赤いままレビューに進まない。
    - レビュー後の最終コードを `code-map.md` に反映する（新規/変更モジュールの「責務・公開シンボル・規約・申し送り」を `<code_map_template>` の形式で**現状インデックスとして上書き更新**。履歴は残さない）
-   - タスクDB更新: 完了タスクを `status = 'done'`、`update_badge = 1` に更新（未完了タスクは `status = 'in_progress'` のまま残し、理由を記録）
+   - タスクDB更新: 完了タスクを `status = 'done'` に更新（未完了タスクは `status = 'in_progress'` のまま残し、理由を記録）
    - フェーズサマリー（実装内容＋**レビュー結果: CRITICAL/HIGH=0、残 LOW/MEDIUM {n} 件**）をユーザーに簡潔に表示
    - **Git 連携（実装フェーズごとに別 PR）**: `Skill(skill="beam-sync", args="{要件名} beam5-phase{現在のフェーズ番号}")` を実行し、当該実装フェーズの**レビュー済み**成果（`src` / `tests` / `docs/implements` / `code-map.md`）を**フェーズブランチ `beam5-phase{N}-{要件名}`**（前フェーズの上に分岐）へコミットし、**スタックド PR を作成**する（実装フェーズごとに別 PR）。`beam-sync` が前提未達（`gh` 未認証等）を報告したら、その案内を伝えてフェーズは続行する
      - **実装フェーズの PR は、全フェーズ完了・検証まではマージしない**（スタックに保持したまま積み上げ、最後に `gh stack merge` でアトミックに落とす）。こうすることでトランクが「機能が半分だけ入った状態」を経由せず、**常にリリース可能**に保たれる

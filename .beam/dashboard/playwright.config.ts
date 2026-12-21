@@ -1,8 +1,8 @@
 // Playwright E2E 設定（TASK-0026 / Phase 6）。
 //
 // vitest（単体・統合）とは別ランナーで E2E を回す（`pnpm test:e2e`）。
-// サーバはテストプロセス内（in-process）で起動し、外部依存（Notion / powershell）のみ
-// スタブ化する。スタブ状態をテストとサーバで共有するため、別プロセス（webServer）は使わず
+// サーバはテストプロセス内（in-process）で起動し、通知の発火だけをスタブ化する。
+// スタブ状態をテストとサーバで共有するため、別プロセス（webServer）は使わず
 // 各 spec が fixtures の startTestServer でサーバを立てる。
 //
 // Chromium（headless）はコンテナで起動可能（TASK-0026 phase0 で実機確認済み）。

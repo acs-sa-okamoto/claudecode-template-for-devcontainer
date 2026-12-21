@@ -1,24 +1,19 @@
 // TASK-0018: 通知設定ルート（notifications.ts）の単体・統合テスト。
 //
 // GET /api/notifications（現在値）と POST /api/notifications（切替・永続化）を検証する。
-// store は注入で受ける。統合（TC-E2E-01）は :memory: MetaStore で POST→GET の反映を確認する。
+// store は注入で受ける。統合（TC-E2E-01）は一時 app.db の SettingsStore で POST→GET の反映を確認する。
 
-import Database from "better-sqlite3"
-import { readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { Hono } from "hono"
-import { MetaStore } from "../services/meta-store.js"
+import { openAppDb } from "../db/appDb.js"
+import { SettingsStore } from "../services/settings-store.js"
 import {
   createNotificationsRouter,
   type NotificationsRouterDeps,
 } from "./notifications.js"
-
-const SCHEMA_PATH = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../db/schema.sql",
-)
 
 /** notifications ルータをマウントした最小アプリ。 */
 function makeApp(deps: NotificationsRouterDeps): Hono {
@@ -120,14 +115,13 @@ describe("通知設定ルート（notifications.ts）", () => {
 })
 
 describe("統合: POST 後に GET で反映", () => {
-  it("TC-E2E-01: 実 MetaStore で POST→GET の永続化が反映される", async () => {
+  it("TC-E2E-01: 実 SettingsStore で POST→GET の永続化が反映される", async () => {
     // 【テスト目的】実 settings 永続化が GET に反映されること（REQ-101/102）。
-    // 【テスト内容】:memory: MetaStore で POST {enabled:false} → GET。
+    // 【テスト内容】一時 app.db の SettingsStore で POST {enabled:false} → GET。
     // 【期待される動作】GET の notificationsEnabled===false。
-    const db = new Database(":memory:")
-    db.pragma("foreign_keys = ON")
-    db.exec(readFileSync(SCHEMA_PATH, "utf8"))
-    const store = new MetaStore(db)
+    const dir = mkdtempSync(join(tmpdir(), "tb-notif-"))
+    const db = openAppDb(join(dir, "app.db"))
+    const store = new SettingsStore(db)
 
     const app = new Hono()
     app.route(
@@ -150,5 +144,6 @@ describe("統合: POST 後に GET で反映", () => {
     expect(after.data.notificationsEnabled).toBe(false)
 
     db.close()
+    rmSync(dir, { recursive: true, force: true })
   })
 })

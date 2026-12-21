@@ -1,12 +1,15 @@
 # task-bridge マニュアル
 
 Claude Code が DevContainer 内の開発作業で登録するタスク（ローカル SQLite に蓄積）を、
-**Web UI で一覧表示し、選別したものを Notion に転送**するための個人用ブリッジアプリ。
-さらに、beam ワークフローの**実装中にタスク進捗をリアルタイムに眺めるダッシュボード**としても使える。
+**Web UI で一覧表示する**ための個人用アプリ。beam ワークフローの**実装中にタスク進捗をリアルタイムに眺めるダッシュボード**として使う。
+読み取り専用で、タスクを書き換えたり外部のサービスへ送ったりはしない。
 
 - 対象環境: Windows 11 + VS Code DevContainer（Linux コンテナ）
 - アクセス: コンテナ内で Web サーバーを起動し、ホスト側ブラウザから `http://localhost:3939`
 - 言語: 日本語 / 個人利用・`localhost` バインド・認証なし
+
+> 以前の版にあった Notion 連携（タスクの登録・一括登録・削除の反映・連携あり／閲覧専用の 2 つのモード）は外した。
+> `.env` に `NOTION_API_TOKEN` などが残っていても無視される。不要になったトークンは `.env` から消し、Notion の側でもインテグレーションを削除する。
 
 ---
 
@@ -16,32 +19,26 @@ Claude Code が DevContainer 内の開発作業で登録するタスク（ロー
 2. [技術スタック・構成](#2-技術スタック構成)
 3. [セットアップ](#3-セットアップ)
 4. [起動方法](#4-起動方法)
-5. [動作モード（full / view）](#5-動作モードfull--view)
-6. [ビューア専用モードについて](#6-ビューア専用モードについて)
-7. [ダッシュボード（.beam/dashboard）](#7-ダッシュボードbeamdashboard)
-8. [画面と使い方](#8-画面と使い方)
-9. [ソース DB のスキーマ（beam 連携）](#9-ソース-db-のスキーマbeam-連携)
-10. [API エンドポイント](#10-api-エンドポイント)
-11. [hook 連携（ライブ更新・通知）](#11-hook-連携ライブ更新通知)
-12. [テンプレートに配置するファイルの構成](#12-テンプレートに配置するファイルの構成)
-13. [コマンド一覧](#13-コマンド一覧)
-14. [トラブルシューティング](#14-トラブルシューティング)
-15. [セキュリティ・制約](#15-セキュリティ制約)
+5. [ダッシュボード（.beam/dashboard）](#5-ダッシュボードbeamdashboard)
+6. [画面と使い方](#6-画面と使い方)
+7. [ソース DB のスキーマ（beam 連携）](#7-ソース-db-のスキーマbeam-連携)
+8. [API エンドポイント](#8-api-エンドポイント)
+9. [hook 連携（ライブ更新・通知）](#9-hook-連携ライブ更新通知)
+10. [テンプレートに配置するファイルの構成](#10-テンプレートに配置するファイルの構成)
+11. [コマンド一覧](#11-コマンド一覧)
+12. [トラブルシューティング](#12-トラブルシューティング)
+13. [セキュリティ・制約](#13-セキュリティ制約)
 
 ---
 
 ## 1. 主な機能
 
-- **タスク一覧表示**: ソース SQLite（`data/tasks.db`）の全プロジェクト（テーブル）のタスクを、プロジェクトごとの**表**で `task_id` 昇順に表示。列は `task_id / title / content / created_at / updated_at / status / notion_sync_status / is_deleted / update_badge` ＋操作列（詳細は[§8](#8-画面と使い方)）。直近更新行は `update_badge` でハイライト、削除待ち行は取り消し線。
-- **Notion 登録**: `not_synced`／`sync_failed`（失敗の再試行）のタスクをワンクリックで Notion 登録。プロジェクト単位の「一括登録」も可（対象は `not_synced`＋`sync_failed`・進捗バー付き・バックグラウンド処理）。
-- **Notion DB 自動作成**: 未作成のプロジェクトは `NOTION_PARENT_PAGE_ID` 配下に同名 DB を自動作成。
-- **削除フロー**: Notion 連携済みタスクが DB から消えたら取り消し線付きで残し（`pending_deletion`）、連携処理で Notion ページを削除してから一覧から除く。未連携の削除は即時非表示。
-- **リトライ**: Notion API 失敗時は最大 3 回自動リトライ。HTTP 429 は `Retry-After` に従う。最終失敗は `sync_failed` として一覧に残り、再クリックで再試行可。
-- **通知**: Claude Code の hook（HTTP）を受信し 5 秒集約 → ブラウザ通知（Web Notifications）。UI のトグルで ON/OFF（ON 時にブラウザの通知許可を要求）。DevContainer 内でも動作する。
-- **ライブ更新**: hook 受信を SSE で UI に反映（再取得・ハイライト）。
+- **タスク一覧表示**: ソース SQLite（`data/tasks.db`）の全プロジェクト（テーブル）のタスクを、プロジェクトごとの**表**で `task_id` 昇順に表示。列は `task_id / title / content / created_at / updated_at / status`（詳細は[§6](#6-画面と使い方)）。
+- **ライブ更新**: Claude Code の hook（HTTP）を受信すると SSE で UI に知らせ、一覧を取り直す。hook で更新された行は次の再読込までハイライトする。
+- **通知**: hook を 5 秒集約 → ブラウザ通知（Web Notifications）。UI のトグルで ON/OFF（ON 時にブラウザの通知許可を要求）。DevContainer 内でも動作する。
 - **テーマ**: ライト/ダーク切替（ブラウザに保持）。
-- **ログ**: 連携の成否・通知発火・DB エラー・起動/停止を `logs/app.log` に記録。100MB 超で自動ローテーション（5 世代）。
-- **2 つの動作モード**: Notion 連携あり（full）/ 閲覧専用（view）。`.env` の有無で自動判定（[§5](#5-動作モードfull--view)）。
+- **ログ**: 通知発火・DB エラー・起動/停止を `logs/app.log` に記録。100MB 超で自動ローテーション（5 世代）。
+- **設定は要らない**: 既定値（ポート 3939・`../../data/tasks.db`）のまま動く。
 
 ---
 
@@ -61,15 +58,14 @@ Claude Code が DevContainer 内の開発作業で登録するタスク（ロー
 
 ```
 ブラウザ(UI) ──HTTP/SSE──> Hono サーバー(127.0.0.1:3939)
-                              ├─ TaskReader   … ソース DB(data/tasks.db) を readonly で読む
-                              ├─ MetaStore    … メタ DB(data/app.db): 連携状態・スナップショット
-                              ├─ NotionClient … Notion 公式 API（リトライ/429 追従）
-                              ├─ Notifier     … 5 秒集約（通知はブラウザの Web Notifications で表示）
-                              └─ 静的配信     … Vite 成果物(dist/web)
+                              ├─ TaskReader    … ソース DB(data/tasks.db) を readonly で読む
+                              ├─ SettingsStore … 設定 DB(data/app.db): 通知の ON/OFF だけを保持
+                              ├─ Notifier      … 5 秒集約（通知はブラウザの Web Notifications で表示）
+                              └─ 静的配信      … Vite 成果物(dist/web)
 ```
 
 - ソース DB は **読み取り専用**で開くため、Claude Code が書き込み中でも安全に読める。
-- メタ DB（`data/app.db`）は本アプリが連携状態を保持する書き込み先。
+- 設定 DB（`data/app.db`）は通知の ON/OFF だけを保存する。以前の版が作った表（連携状態など）が残っていても読まない。
 
 ---
 
@@ -80,26 +76,25 @@ Claude Code が DevContainer 内の開発作業で登録するタスク（ロー
 VS Code で「Reopen in Container」。`.devcontainer/post-create.sh` が以下を自動実行する：
 1. 依存インストール（`pnpm install`）
 2. Playwright（Chromium）導入
-3. SQLite メタ DB 初期化
+3. データ用のディレクトリの作成
 4. **ダッシュボード（`.beam/dashboard`＝task-bridge 本体）の依存導入＆ in-place ビルド**
 
-### 3.2 環境変数（`.beam/dashboard/.env`）
+### 3.2 環境変数（`.beam/dashboard/.env`。すべて任意）
 
-`.beam/dashboard/.env.example` をコピーして `.beam/dashboard/.env` を作成し、値を設定する。
+既定値のままでよければ `.env` は要らない。変えたいときだけ `.beam/dashboard/.env.example` をコピーして `.beam/dashboard/.env` を作り、変えたい値だけ書く。
 
 > **配置: ダッシュボードと同じディレクトリに置く（プロジェクトルートには置かない）。**
 > ルートに置くと、同じリポジトリで動くアプリのフレームワーク（例: Next.js はルートの `.env` を
 > 自動で読み込む）に混入し、`PORT` のような一般的な名前の変数が衝突する。
 
-| 変数 | 必須 | 説明 |
+| 変数 | 既定 | 説明 |
 |---|---|---|
-| `NOTION_API_TOKEN` | full モードで必須 | Notion インテグレーションのトークン（`ntn_...` / `secret_...`） |
-| `NOTION_PARENT_PAGE_ID` | full モードで必須 | プロジェクト DB を作る親ページ ID（ハイフンなし 32 桁） |
-| `SOURCE_DB_PATH` | 必須 | 読み取るソース DB のパス（例 `/workspaces/<project>/data/tasks.db`） |
-| `PORT` | 任意 | Web サーバーのポート（既定 `3939`、127.0.0.1 バインド） |
-| `APP_DB_PATH` | 任意 | メタ DB のパス（既定 `data/app.db`） |
+| `SOURCE_DB_PATH` | `../../data/tasks.db` | 読み取るソース DB のパス |
+| `PORT` | `3939` | Web サーバーのポート（127.0.0.1 バインド）。`BEAM_DASHBOARD_PORT` があればそちらが優先 |
+| `APP_DB_PATH` | `data/app.db` | 設定 DB のパス |
 
-> **シークレットは `.beam/dashboard/.env` のみで管理**し Git に含めない（`.gitignore` の `.env` パターンはスラッシュを含まないため、どの階層でも除外される）。リポジトリには `.beam/dashboard/.env.example` のみ。
+- 優先順は「環境変数 > `.env` > 既定値」。`run.sh` は `.env` をシェルとして実行せず、`KEY=VALUE` の行だけを読む。
+- `.env` は Git 管理外（`.gitignore` の `.env` パターンはスラッシュを含まないため、どの階層でも除外される）。リポジトリには `.beam/dashboard/.env.example` のみ。
 
 ---
 
@@ -110,45 +105,13 @@ VS Code で「Reopen in Container」。`.devcontainer/post-create.sh` が以下�
 | 開発サーバー | `pnpm dev`（`tsx watch`） | 開発（ホットリロード） |
 | 本番起動 | `pnpm start`（`node dist/server/index.js`） | ビルド済みを起動 |
 | ビルド | `pnpm build` | server(tsc) + web(vite) |
-| ダッシュボード | `bash .beam/dashboard/run.sh` または VS Code タスク「🔭 beam ダッシュボードを開く」 | 実装中の閲覧（[§7](#7-ダッシュボードbeamdashboard)） |
+| ダッシュボード | `bash .beam/dashboard/run.sh` または VS Code タスク「🔭 beam ダッシュボードを開く」 | 実装中の閲覧（[§5](#5-ダッシュボードbeamdashboard)） |
 
 ブラウザで `http://localhost:3939/` を開く（DevContainer ではポート転送される）。
 
 ---
 
-## 5. 動作モード（full / view）
-
-| モード | Notion 連携 | 必要な `.env` | 用途 |
-|---|---|---|---|
-| **full** | あり（登録・削除・自動 DB 作成） | `NOTION_API_TOKEN` + `NOTION_PARENT_PAGE_ID` + `SOURCE_DB_PATH` | 通常運用 |
-| **view** | なし（閲覧のみ） | `SOURCE_DB_PATH` のみ（未指定なら `data/tasks.db`） | 進捗監視・Notion 未設定環境 |
-
-### モードの決まり方
-
-- 環境変数 `BEAM_DASHBOARD_MODE`（`full` / `view`）が指定されていればそれを使う。
-- 未指定なら **自動判定**：`.env` に `NOTION_API_TOKEN` と `NOTION_PARENT_PAGE_ID` が両方あれば `full`、無ければ `view`。
-
-> ダッシュボード（`.beam/dashboard/run.sh`）はこの自動判定を行う。`.env` に Notion 資格情報があれば連携モード、なければ閲覧専用で起動する。
-
----
-
-## 6. ビューア専用モードについて
-
-**ビューア専用モード（view）** は、Notion 連携を使わずに**タスク一覧の閲覧とライブ更新だけ**を行うモード。
-
-- **目的**: 実装中に `data/tasks.db` のタスク状況（`ready → in_progress → done` など）をリアルタイムに眺める。
-- **特徴**:
-  - `NOTION_API_TOKEN` 等が**不要**。`SOURCE_DB_PATH` だけ（未指定なら `data/tasks.db`）で起動できる＝**ゼロ設定で動く**。
-  - メタ DB はダッシュボード専用（`.beam/dashboard/data/app.db`）に分離され、プロジェクト本体を汚さない。
-  - **登録系ボタンは無条件で非活性**: Notion 連携不可のため「Notionに登録」「一括登録」「削除をNotionに反映」はすべて押せない（グレーアウト表示）。
-- **画面表示**: view モードのときは画面上部に **`👁 閲覧専用モード（Notion 連携なし）`** の帯バッジが表示される（`GET /api/config` の `mode` を UI が判別）。Notion 連携モード（full）ではバッジは出ない。
-- **Notion 連携モードへの切替**: `.env` に `NOTION_API_TOKEN` と `NOTION_PARENT_PAGE_ID` を設定して起動し直すと、自動判定により full モードで開く。
-
-> 補足: full モードでも「自動で Notion に書き込む」ことはない（同期ボタンを押した時だけ）。
-
----
-
-## 7. ダッシュボード（.beam/dashboard）
+## 5. ダッシュボード（.beam/dashboard）
 
 実装フェーズ中に、コードの隣でタスク進捗を眺めるためのツール。**task-bridge 本体一式を自己完結で `.beam/dashboard/` に配置**している（製品コードの場所であるプロジェクト直下の `src/` を占有しないため）。依存導入・ビルド・起動はこのディレクトリで行う。
 
@@ -161,27 +124,26 @@ VS Code で「Reopen in Container」。`.devcontainer/post-create.sh` が以下�
 
 ### 起動スクリプト `run.sh` の挙動
 
-- CWD を `.beam/dashboard` にして起動（静的 UI は `./dist/web`、メタ DB は `./data/app.db`）。
-- `SOURCE_DB_PATH` は親プロジェクトの `../../data/tasks.db` を指す（どのプロジェクトでも一貫）。
-- **同ディレクトリの** `.env` の Notion 資格情報を見てモード自動判定（[§5](#5-動作モードfull--view)）。full なら `--env-file=.env` を読み込む（CWD が `.beam/dashboard` のため相対で解決される）。
+- CWD を `.beam/dashboard` にして起動（静的 UI は `./dist/web`、設定 DB は `./data/app.db`）。
+- `dist/server/index.js` が無ければ、依存導入とビルドをしてから起動する（自己復旧）。
+- `SOURCE_DB_PATH` と `PORT` を「環境変数 > `.env` > 既定値」の順で決め、残りの設定は `node --env-file-if-exists=.env` で読む。
 - PID ファイル（`dashboard.pid`）で再起動安全（再実行＝旧インスタンス停止→再起動→タブ再表示）。
+
+> **ダッシュボードを更新したとき**: `run.sh` はビルド成果物が無いときしかビルドしない。新しい版のファイルに入れ替えたら、ダッシュボードを止めて `.beam/dashboard/node_modules` と `.beam/dashboard/dist` を消してから起動し直す（次の起動で入れ直しとビルドが走る）。
 
 ---
 
-## 8. 画面と使い方
+## 6. 画面と使い方
 
 | 操作 | 説明 |
 | --- | --- |
 | 一覧 | プロジェクトごとに**表**でグループ化、各グループ内は `task_id` 昇順（列は下記「表示カラム」） |
-| 個別 Notion 登録 | タスク行の操作列「Notionに登録」（`not_synced` / `sync_failed` のとき活性。**view モードでは非活性**） |
-| 一括 Notion 登録 | プロジェクト見出しの「一括登録」→ 進捗バー表示・他操作継続可（対象は `not_synced`＋`sync_failed`。**view モードでは非活性**） |
-| 削除の反映 | 取り消し線（`pending_deletion`）行の「削除をNotionに反映」（**view モードでは非活性**） |
 | 通知 ON/OFF | ヘッダのトグル（ON 時にブラウザの通知許可を要求。OFF でも一覧更新は継続） |
 | テーマ | ライト/ダーク切替（リロードしても保持） |
 
 ### 表示カラム
 
-一覧は次の列を**この順**で表示する（プロジェクト名は表の見出し `<h2>`、操作ボタンは末尾の「操作」列）。
+一覧は次の列を**この順**で表示する（プロジェクト名は表の見出し `<h2>`）。読み取り専用で、操作ボタンは無い。
 
 | 列 | 表示 |
 |---|---|
@@ -191,52 +153,43 @@ VS Code で「Reopen in Container」。`.devcontainer/post-create.sh` が以下�
 | 作成日時（`created_at`） | JST |
 | 更新日時（`updated_at`） | JST |
 | ステータス（`status`） | バッジ（未着手／進行中／レビュー中／完了） |
-| Notion連携（`notion_sync_status`） | バッジ（未登録／登録中／登録済／削除待ち／失敗） |
-| 削除（`is_deleted`） | **`✓`（削除）／`—`（通常）** |
-| 更新（`update_badge`） | **`あり`／`なし`**（直近更新フラグ） |
-| 操作 | 「Notionに登録」「削除をNotionに反映」ボタン（状態・モードに応じて活性/非活性） |
 
-- 直近更新行（`update_badge` あり）は行全体がハイライト、削除待ち（`pending_deletion`）／削除（`is_deleted`）行はタイトルに取り消し線。
+- hook で更新された行は、次の再読込まで行全体がハイライトされる。
+- ソース DB から消えたタスクは、次の読込で一覧からも消える。
 
 ### ステータス値
 
 - `status`: `ready` / `in_progress` / `in_review` / `done`
-- `notion_sync_status`: `not_synced` / `synced` / `pending_deletion` / `sync_failed` / `syncing`
 
 ---
 
-## 9. ソース DB のスキーマ（beam 連携）
+## 7. ソース DB のスキーマ（beam 連携）
 
 ソース DB（`data/tasks.db`）は beam4 が生成する。task-bridge はこれを読む。
 
 - **テーブル名 = 要件名（ケバブケース、例 `task-bridge`）**。ハイフンを含むため、識別子はダブルクォートで扱う。
 - **`task_id` は TEXT**（例 `"TASK-0001"`）。数値ではなく文字列。
-- 主な列: `task_id, title, content, status, notion_sync_status, is_deleted, update_badge, created_at, updated_at`（ほか `phase`, `story_point` 等）。
-- task-bridge が「タスクテーブル」とみなす必須列: `task_id, title, content, status, created_at, updated_at`。
+- 主な列: `task_id, title, content, status, is_deleted, created_at, updated_at`（ほか `phase`, `story_point` 等）。
+- task-bridge が読む列（「タスクテーブル」とみなす必須列）: `task_id, title, content, status, created_at, updated_at`。それ以外の列は読まない（以前の版で作ったテーブルに残る `notion_sync_status`・`update_badge` も読まない）。
 
 > 既存 DB を読むアプリでは「実スキーマ（テーブル名の命名規則・ID の型）」を前提に実装すること。テーブル名のハイフンや `TASK-XXXX` 文字列 ID を取りこぼすと一覧が空になる。
 
 ---
 
-## 10. API エンドポイント
+## 8. API エンドポイント
 
 | メソッド・パス | 用途 |
 |---|---|
 | `GET /health` | 死活確認 |
-| `GET /api/config` | 動作モード（`{ mode: "view" | "full" }`）。UI のバッジ判定に使う |
 | `GET /api/tasks` | タスク一覧（プロジェクトごとにグループ化） |
 | `GET /api/events` | SSE ストリーム（`tasks_changed` を push） |
 | `POST /api/hook` | Claude Code からの更新イベント受信（`{type, project, taskId}`） |
-| `POST /api/tasks/:project/:taskId/sync` | 個別 Notion 登録 |
-| `POST /api/tasks/:project/:taskId/delete-sync` | 削除を Notion に反映 |
-| `POST /api/projects/:project/sync` | 一括登録ジョブ開始 |
-| `GET /api/jobs/:jobId` | 一括登録ジョブの進捗 |
 | `GET /POST /api/notifications` | 通知 ON/OFF の取得・更新 |
 | `GET /`, `GET /*` | 静的 UI（Vite 成果物 `dist/web`） |
 
 ---
 
-## 11. hook 連携（ライブ更新・通知）
+## 9. hook 連携（ライブ更新・通知）
 
 Claude Code（または beam5 / tdd-implement / direct-implement）が**タスクの status を更新するたび**に hook を叩くと、一覧が SSE で即時更新され、ブラウザ通知が出る（hook は best-effort・ダッシュボード未起動なら無視）。
 
@@ -253,7 +206,7 @@ curl -s -m 2 -X POST http://127.0.0.1:${BEAM_DASHBOARD_PORT:-3939}/api/hook \
 
 ---
 
-## 12. テンプレートに配置するファイルの構成
+## 10. テンプレートに配置するファイルの構成
 
 ダッシュボードを**全 beam プロジェクトで使える**ようにするには、テンプレートリポジトリ
 （`.claude/skills/template.conf` の `TEMPLATE_REPO`）に以下を配置する。
@@ -265,8 +218,9 @@ curl -s -m 2 -X POST http://127.0.0.1:${BEAM_DASHBOARD_PORT:-3939}/api/hook \
 │       ├── src/ test/             # アプリ本体（server/web/shared）とテスト
 │       ├── package.json           # 依存＋ビルド/テスト/起動スクリプト
 │       ├── tsconfig*.json / vite.config.ts / vitest.config.ts / playwright.config.ts / eslint.config.js
-│       ├── run.sh                 # 起動スクリプト（モード自動判定・PID 管理）
+│       ├── run.sh                 # 起動スクリプト（設定の読み込み・PID 管理・自己復旧）
 │       ├── README.md              # ダッシュボード本体の説明
+│       ├── .env.example           # SOURCE_DB_PATH / PORT / APP_DB_PATH（すべて任意。ルートには置かない）
 │       ├── .gitignore             # dist/ node_modules/ data/ logs/ dashboard.pid を無視
 │       └── dist/                  # ★ ビルド成果物。postCreate で in-place ビルド（コミットしない）
 │
@@ -282,9 +236,7 @@ curl -s -m 2 -X POST http://127.0.0.1:${BEAM_DASHBOARD_PORT:-3939}/api/hook \
 │   └── rule/
 │       └── ai-security-guardrails.md   # セキュリティ・ガードレール（AI 常時参照）
 │
-├── CLAUDE.md                      # プロジェクト指示書（@docs/rule/... をインポート、beam 構成を記載）
-└── .beam/dashboard/.env.example  # NOTION_API_TOKEN / NOTION_PARENT_PAGE_ID / SOURCE_DB_PATH / PORT
-                                  # （ダッシュボード専用。ルートには置かない）
+└── CLAUDE.md                      # プロジェクト指示書（@docs/rule/... をインポート、beam 構成を記載）
 ```
 
 ### 配置上のポイント
@@ -294,7 +246,7 @@ curl -s -m 2 -X POST http://127.0.0.1:${BEAM_DASHBOARD_PORT:-3939}/api/hook \
 | `dist/`（ビルド成果物） | **コミットしない**。`post-create.sh` が `.beam/dashboard` 内で `pnpm install && pnpm build`（in-place）して生成する。 |
 | `node_modules/`（ダッシュボード） | `post-create.sh` が `pnpm --dir .beam/dashboard install` で導入（better-sqlite3 をネイティブビルド） |
 | `data/` `logs/` `dashboard.pid` | 生成物（`.gitignore` 済み） |
-| `SOURCE_DB_PATH` | `.beam/dashboard/run.sh` は `../../data/tasks.db` を参照するため、各プロジェクトの `data/tasks.db` を自動的に見る |
+| `SOURCE_DB_PATH` | `.beam/dashboard/run.sh` は既定で `../../data/tasks.db` を参照するため、各プロジェクトの `data/tasks.db` を自動的に見る |
 | 権限 | ビルドは **node ユーザー**で実行する（root で実行すると `dist/` が root 所有になり、次回 build が `EACCES` になる） |
 
 ### post-create.sh に含める処理（要点）
@@ -302,12 +254,12 @@ curl -s -m 2 -X POST http://127.0.0.1:${BEAM_DASHBOARD_PORT:-3939}/api/hook \
 ```bash
 pnpm --dir .beam/dashboard install          # 依存導入（better-sqlite3 ネイティブビルド）
 pnpm --dir .beam/dashboard build            # server + web を .beam/dashboard/dist へ（in-place）
-mkdir -p data .beam/dashboard/data          # ソース tasks.db はルート data/、メタ DB は .beam/dashboard/data/
+mkdir -p data .beam/dashboard/data          # ソース tasks.db はルート data/、設定 DB は .beam/dashboard/data/
 ```
 
 ---
 
-## 13. コマンド一覧
+## 11. コマンド一覧
 
 | 目的 | コマンド |
 |---|---|
@@ -323,26 +275,23 @@ mkdir -p data .beam/dashboard/data          # ソース tasks.db はルート da
 
 ---
 
-## 14. トラブルシューティング
+## 12. トラブルシューティング
 
 | 症状 | 原因・対処 |
 |---|---|
 | 一覧が空（`projects:[]`） | ソース DB のテーブル名が読み取り対象外。テーブル名にハイフン（ケバブケース）が含まれていないか、必須列があるか確認。`SOURCE_DB_PATH` が正しいか確認 |
-| 起動時に `必須の環境変数が設定されていません: ...` | full モードで `NOTION_*` 等が未設定。`.env` を設定するか、view モードで起動（`BEAM_DASHBOARD_MODE=view`） |
 | `EADDRINUSE: ... 3939` | 既に同ポートで起動中。`run.sh` は PID ファイルで再起動するが、別経路で起動した残プロセスは手動停止（`fuser -k 3939/tcp` 等） |
 | ビルドが `EACCES: ... dist/web/assets` で失敗 | `dist/` が root 所有。`sudo chown -R node:node dist .beam` で node 所有に戻す（root でビルドしないこと） |
 | ダッシュボードのタブが自動で開かない | DevContainer を再オープン（`tasks.json` / `devcontainer.json` は再オープンで反映）。それでも出なければ コマンドパレット →「Simple Browser: Show」で URL を開く |
-| 閲覧専用バッジが消えない／出ない | `GET /api/config` の `mode` を確認。`.env` の Notion 資格情報の有無で view/full が決まる |
-| Notion 同期が失敗（`sync_failed`） | トークン/親ページ ID の有効性、Notion 側の権限を確認。一覧に残るので個別「Notionに登録」の再クリック、または「一括登録」で再試行できる（`sync_failed` も一括対象） |
+| 更新したのに以前の画面のまま（Notion のボタンが残る等） | 古いビルドが動いている。ダッシュボードを止め、`.beam/dashboard/node_modules` と `.beam/dashboard/dist` を消してから起動し直す（[§5](#5-ダッシュボードbeamdashboard)） |
 
 ---
 
-## 15. セキュリティ・制約
+## 13. セキュリティ・制約
 
 - **localhost バインド + HTTP のみ**・**認証なし**（個人利用前提・外部到達不能）。
-- **シークレットは `.env` のみ**。Git・クライアントに含めない。ログにも出さない。
+- 外部のサービスへは通信しない。シークレットは要らない。
 - ソース DB は **readonly** で開く。
-- Notion API は最大 3 回リトライ・429 は `Retry-After` 追従。
 - 想定: PC ブラウザのみ（モバイル非対応）・日本語表示・完全無料（追加有料サービス非依存）。
 - 表示上限の目安: タスク 1,000 件まで（5 秒以内描画）。
 

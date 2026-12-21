@@ -36,7 +36,7 @@
 | `in_review` | レビュー待ち（任意。人間レビューに回す場合） | レビュー後 → `done` |
 | `done` | 完了 | — |
 
-- 完了時は `status = 'done'`、`update_badge = 1`（Notion 未同期フラグ）に更新
+- 完了時は `status = 'done'` に更新（`update_badge` は指定しない。以前の版の Notion 連携用の列で、新しいテーブルには無い）
 - 日時更新は不要（トリガーで `updated_at` が自動更新される。明示する場合は JST = `datetime('now', '+9 hours')`）
 - **再開可能性**: 再実行時は `status = 'done'` のタスクをスキップし、未完了から再開する
 - `sqlite3` が使えない環境では status 管理を省略し、`overview.md` のチェックボックスで進捗を管理する（フォールバック）

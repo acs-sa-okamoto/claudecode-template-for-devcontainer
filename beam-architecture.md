@@ -192,7 +192,7 @@ beam5 のフェーズサブエージェントは、各タスクの `task_type` �
 ## 6. タスク管理 DB（data/tasks.db）
 
 - beam4 が作成。テーブル名 = **要件名（ケバブケース）**、`task_id` は **TEXT（"TASK-0001"）**。
-- 主な列: `phase, task_id, status, title, content, task_type, story_point, buffer_percent, complexity, blocked_by, notion_sync_status, update_badge, is_deleted, task_file`。
+- 主な列: `phase, task_id, status, title, content, task_type, story_point, buffer_percent, complexity, blocked_by, is_deleted, task_file`。
 - `status`: `ready` / `in_progress` / `in_review` / `done`。
 - メタテーブル `_projects`（プロジェクト一覧）併設。日時は JST。
 - beam5 が status を更新し、**ダッシュボード**が読取専用で表示する。
@@ -202,7 +202,7 @@ beam5 のフェーズサブエージェントは、各タスクの `task_type` �
 ## 7. 補助：見積もり・ダッシュボード
 
 - **estimate-storypoint**: beam4 のタスク詳細化（4.3.2）から呼ばれ、各タスクの**ストーリーポイント・不確実性バッファ・複雑度**を算出（工数ではなく相対規模）。アンカー基準は `rules/anchors.md`。
-- **beam ダッシュボード（.beam/dashboard）**: **task-bridge 本体一式を自己完結で配置したツール**（`.beam/dashboard/` に `src` 含む。製品の `src/` を占有しないため beam 配下に置く）。`data/tasks.db` を読取専用で表示し、`.env` に Notion 資格情報があれば **full（Notion 連携）**、無ければ **view（閲覧専用）** を自動判定。実装中に進捗をライブ表示（hook→SSE）。詳細は `task-bridge-manual.md`。
+- **beam ダッシュボード（.beam/dashboard）**: **task-bridge 本体一式を自己完結で配置したツール**（`.beam/dashboard/` に `src` 含む。製品の `src/` を占有しないため beam 配下に置く）。`data/tasks.db` を読取専用で表示し、実装中に進捗をライブ表示（hook→SSE）。詳細は `task-bridge-manual.md`。
 
 ---
 

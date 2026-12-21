@@ -30,11 +30,15 @@ const readLog = (): string => readFileSync(logPath, "utf8")
 describe("createLogger", () => {
   it("TC-06: トークンを含むオブジェクトは [Redacted] に伏せられる", () => {
     // 【テスト目的】機密非ログ化（P0 / NFR-104）
-    // 【テスト内容】token/NOTION_API_TOKEN を含むオブジェクトを info で出力
+    // 【テスト内容】token / apiToken / password を含むオブジェクトを info で出力
     // 【期待される動作】平文トークンが出力に残らず Redacted 表記になる
-    const secret = "ntn_super_secret_should_not_appear"
+    const secret = "super_secret_should_not_appear"
     log.info(
-      { token: secret, NOTION_API_TOKEN: secret, nested: { token: secret } },
+      {
+        token: secret,
+        apiToken: secret,
+        nested: { token: secret, password: secret },
+      },
       "config loaded",
     )
     const content = readLog()
@@ -60,18 +64,6 @@ describe("createLogger", () => {
     const content = readLog()
     expect(content).toContain("ソースDBに接続できません")
     expect(content).toMatch(/"level":50/)
-  })
-
-  it("TC-09: logNotionSync が成否を記録する", () => {
-    // 【テスト目的】Notion 連携成否の記録（REQ-012）
-    // 【テスト内容】成功と失敗を1回ずつ
-    // 【期待される動作】project/taskId と成否が記録される
-    log.logNotionSync("task-bridge", 1, true)
-    log.logNotionSync("task-bridge", 2, false)
-    const content = readLog()
-    expect(content).toContain("task-bridge")
-    expect(content).toContain("\"taskId\":1")
-    expect(content).toContain("\"taskId\":2")
   })
 
   it("TC-10: logNotification が件数を含めて記録する", () => {

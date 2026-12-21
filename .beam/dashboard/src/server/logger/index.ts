@@ -1,6 +1,6 @@
 // 共通ロガー（pino + サイズローテーション）（TASK-0003）
 //
-// REQ-012: 主要イベント（起動/停止・Notion 連携成否・通知発火・DB エラー）を記録。
+// REQ-012: 主要イベント（起動/停止・通知発火・DB エラー）を記録。
 // REQ-113 / NFR-403: logs/app.log を 100MB 超で回転、5世代保持。
 // NFR-104（P0）: トークン等の機密情報を redact で出力しない。
 //
@@ -39,8 +39,6 @@ export interface AppLogger extends pino.Logger {
   logStartup(port: number): void
   /** 停止を記録（REQ-012）。 */
   logShutdown(): void
-  /** Notion 連携の成否を記録（REQ-012）。トークンは渡さない。 */
-  logNotionSync(project: string, taskId: string, success: boolean): void
   /** 通知発火を記録（REQ-012）。 */
   logNotification(count: number): void
   /** DB エラーを記録（REQ-012）。機密を含めない。 */
@@ -54,10 +52,6 @@ export interface AppLogger extends pino.Logger {
 const REDACT_PATHS = [
   "token",
   "*.token",
-  "notionToken",
-  "*.notionToken",
-  "NOTION_API_TOKEN",
-  "*.NOTION_API_TOKEN",
   "apiToken",
   "*.apiToken",
   "authorization",
@@ -119,18 +113,6 @@ export function createLogger(options: LoggerOptions = {}): AppLogger {
   }
   base.logShutdown = (): void => {
     base.info({ event: "shutdown" }, "task-bridge を停止しました")
-  }
-  base.logNotionSync = (
-    project: string,
-    taskId: string,
-    success: boolean,
-  ): void => {
-    const payload = { event: "notion_sync", project, taskId, success }
-    if (success) {
-      base.info(payload, "Notion 連携に成功しました")
-    } else {
-      base.error(payload, "Notion 連携に失敗しました")
-    }
   }
   base.logNotification = (count: number): void => {
     base.info({ event: "notification", count }, "通知を発火しました")

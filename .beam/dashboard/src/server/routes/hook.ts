@@ -1,14 +1,13 @@
 // TASK-0017: hook 受信ルート（POST /api/hook）
 //
 // 役割: Claude Code の hook からタスク更新イベントを受信し、
-//   1. リクエスト検証（type 列挙 / project 非空文字列 / taskId 整数）
-//   2. MetaStore.setUpdateBadge で update_badge を立てる（REQ-010）
-//   3. SseHub.broadcast で tasks_changed（一覧再取得）を push（REQ-010）
-//   4. 通知 ON のときのみ Notifier.onEvent（5 秒集約ウィンドウへ投入 REQ-101/102）
+//   1. リクエスト検証（type 列挙 / project 非空文字列 / taskId 非空文字列または数値）
+//   2. SseHub.broadcast で tasks_changed（一覧再取得）を push（REQ-010）
+//   3. 通知 ON のときのみ Notifier.onEvent（5 秒集約ウィンドウへ投入 REQ-101/102）
 // を行う。検証失敗時は VALIDATION_ERROR(400) で副作用を一切起こさない（フェイルクローズ）。
 //
-// 依存注入: store / sseHub / notifier を最小契約で受け取り、実 powershell・実時間・
-// 実 DB に依存せずテストできる（実 DB は統合テストで :memory: を結線して担保）。
+// 依存注入: store / sseHub / notifier を最小契約で受け取り、実時間・実 DB に依存せず
+// テストできる（実 DB は統合テストで一時 app.db を結線して担保）。
 //
 // セキュリティ（P0）:
 // - taskId を整数検証（後段 powershell へ数値で渡すコマンドインジェクション防止の起点）。
@@ -26,10 +25,8 @@ import {
   type TasksChangedEvent,
 } from "../../shared/index.js"
 
-/** hook が依存する MetaStore の最小契約。 */
-export interface HookMetaStore {
-  /** update_badge を立てる（idempotent upsert）。 */
-  setUpdateBadge(project: string, taskId: string): void
+/** hook が依存する設定ストアの最小契約。 */
+export interface HookSettingsStore {
   /** 通知 ON/OFF を返す。 */
   getNotificationsEnabled(): boolean
 }
@@ -46,7 +43,7 @@ export interface HookNotifier {
 
 /** hook 受信ルートの依存（注入）。 */
 export interface HookRouterDeps {
-  store: HookMetaStore
+  store: HookSettingsStore
   sseHub: HookSseHub
   notifier: HookNotifier
 }
@@ -109,23 +106,20 @@ export function createHookRouter(deps: HookRouterDeps): Hono {
 
     const hook = validate(raw)
     if (!hook) {
-      // 検証失敗時は副作用（badge/SSE/notify）を起こさない（フェイルクローズ）。
+      // 検証失敗時は副作用（SSE/notify）を起こさない（フェイルクローズ）。
       return c.json(err(ERROR_CODES.VALIDATION_ERROR, MSG_VALIDATION), 400)
     }
 
     const { project, taskId } = hook
 
-    // 2. update_badge を立てる（REQ-010）。
-    deps.store.setUpdateBadge(project, taskId)
-
-    // 3. 一覧再取得イベントを push（REQ-010）。data はサーバ生成の固定構造のみ。
+    // 2. 一覧再取得イベントを push（REQ-010）。data はサーバ生成の固定構造のみ。
     const event: TasksChangedEvent = {
       type: "tasks_changed",
       changedTaskIds: [{ project, taskId }],
     }
     await deps.sseHub.broadcast(event)
 
-    // 4. 通知 ON のときのみ集約ウィンドウへ投入（OFF でも上記の一覧更新は継続 REQ-102）。
+    // 3. 通知 ON のときのみ集約ウィンドウへ投入（OFF でも上記の一覧更新は継続 REQ-102）。
     if (deps.store.getNotificationsEnabled()) {
       deps.notifier.onEvent()
     }

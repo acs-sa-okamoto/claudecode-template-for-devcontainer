@@ -1,16 +1,17 @@
 // task-bridge サーバーエントリ（Hono 起動, 127.0.0.1:3939）
 //
-// TASK-0014: Hono アプリ基盤を拡張する。
-// - GET /health: 死活確認（TASK-0001 から継続）
+// Hono アプリ基盤:
+// - GET /health: 死活確認
 // - GET /api/events: SSE ストリーム（tasks_changed を push）
+// - GET /api/tasks: タスク一覧（読み取り専用）
+// - POST /api/hook: hook 受信（一覧の再取得を促す SSE と通知）
+// - GET/POST /api/notifications: 通知 ON/OFF
 // - GET / ほか: Web UI 静的配信（Vite 成果物 dist/web）
-//
-// 後続タスク（TASK-0015〜0018）が createApp に各 API ルートを追加する。
 //
 // セキュリティ（P0）:
 // - 127.0.0.1 バインドのみ（NFR-102 / REQ-406）。0.0.0.0 へはバインドしない。
 // - CORS ミドルウェアを設定しない＝クロスオリジン許可ヘッダを返さない（同一オリジンのみ）。
-// - 認証なし（個人利用・localhost 前提 REQ-407）。副作用 API は後続タスクで localhost 到達のみ。
+// - 認証なし（個人利用・localhost 前提 REQ-407）。副作用 API は localhost 到達のみ。
 
 import { serve } from "@hono/node-server"
 import { Hono } from "hono"
@@ -18,23 +19,16 @@ import { streamSSE } from "hono/streaming"
 import { loadConfigFromProcess } from "./config/env.js"
 import { logger } from "./logger/index.js"
 import { createHookRouter, type HookRouterDeps } from "./routes/hook.js"
-import { createJobsRouter, type JobsRouterDeps } from "./routes/jobs.js"
 import {
   createNotificationsRouter,
   type NotificationsRouterDeps,
 } from "./routes/notifications.js"
-import { createSyncRouter, type SyncRouterDeps } from "./routes/sync.js"
 import { createTasksRouter, type TasksRouterDeps } from "./routes/tasks.js"
 import { registerStatic } from "./static.js"
 import { SseHub } from "./sse.js"
 
 /** createApp の依存（テストでフェイク注入可能）。 */
 export interface CreateAppDeps {
-  /**
-   * 動作モード（"full" | "view"）。GET /api/config で UI に返す。
-   * 省略時は "full"（通常運用）。
-   */
-  mode?: "full" | "view"
   /** SSE ハブ（未指定なら新規生成）。 */
   sseHub?: SseHub
   /** 静的配信ルート（未指定なら dist/web）。テストで無効化も可。 */
@@ -47,16 +41,6 @@ export interface CreateAppDeps {
    */
   tasks?: TasksRouterDeps
   /**
-   * 同期系ルート（POST /api/tasks/:project/:taskId/sync ほか）の依存。
-   * 指定時のみマウントする（本番起動時は syncOne/syncDelete/runner を配線して渡す）。
-   */
-  sync?: SyncRouterDeps
-  /**
-   * ジョブ取得ルート（GET /api/jobs/:jobId）の依存。
-   * 指定時のみマウントする。
-   */
-  jobs?: JobsRouterDeps
-  /**
    * hook 受信ルート（POST /api/hook）の依存。
    * 指定時のみマウントする（本番起動時は store/sseHub/notifier を配線して渡す）。
    * sseHub を省略時は createApp の共有 sseHub を使う。
@@ -64,7 +48,7 @@ export interface CreateAppDeps {
   hook?: Omit<HookRouterDeps, "sseHub"> & { sseHub?: HookRouterDeps["sseHub"] }
   /**
    * 通知設定ルート（GET/POST /api/notifications）の依存。
-   * 指定時のみマウントする（本番起動時は MetaStore を配線して渡す）。
+   * 指定時のみマウントする（本番起動時は SettingsStore を配線して渡す）。
    */
   notifications?: NotificationsRouterDeps
 }
@@ -87,11 +71,6 @@ export function createApp(deps: CreateAppDeps = {}): AppBundle {
   // 死活確認（TASK-0001 から継続）。
   app.get("/health", (c) => c.json({ success: true, data: { status: "ok" } }))
 
-  // クライアント設定（動作モード）。UI が view/full を判別してバッジ表示に使う。
-  app.get("/api/config", (c) =>
-    c.json({ success: true, data: { mode: deps.mode ?? "full" } }),
-  )
-
   // SSE ストリーム。接続を SseHub に登録し、切断（abort）で除去する（REQ-010）。
   app.get("/api/events", (c) =>
     streamSSE(c, async (stream) => {
@@ -110,16 +89,6 @@ export function createApp(deps: CreateAppDeps = {}): AppBundle {
   // API ルート（指定された依存のみマウント）。静的配信より前に登録する。
   if (deps.tasks) {
     app.route("/api/tasks", createTasksRouter(deps.tasks))
-  }
-  // 同期系（POST /api/tasks/:project/:taskId/sync, /delete-sync, POST /api/projects/:project/sync）。
-  // ベースは /api（ルータ内は /tasks/... と /projects/...）。GET /api/tasks（一覧）とは
-  // メソッド・パスが異なるため衝突しない。
-  if (deps.sync) {
-    app.route("/api", createSyncRouter(deps.sync))
-  }
-  // ジョブ進捗（GET /api/jobs/:jobId）。
-  if (deps.jobs) {
-    app.route("/api/jobs", createJobsRouter(deps.jobs))
   }
   // hook 受信（POST /api/hook）。sseHub は createApp 共有インスタンスを既定で使う。
   if (deps.hook) {
@@ -183,13 +152,13 @@ if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
   // 同期的に完了し、wiring の静的 import が解決 → IIFE 内の await import が解決して起動できる。
   void (async () => {
     try {
-      // 起動時に env を検証する（必須欠落なら明示エラーで停止、TASK-0002）。
+      // 起動時に env を検証する（PORT 不正なら明示エラーで停止、TASK-0002）。
       const config = loadConfigFromProcess()
       const { buildAppBundle } = await import("./wiring.js")
       const bundle = buildAppBundle({ config })
       startServer({ port: config.PORT, app: bundle.app })
     } catch (e) {
-      // env 欠落など起動時エラーは明示して非ゼロ終了する。
+      // env 不正など起動時エラーは明示して非ゼロ終了する。
       const message = e instanceof Error ? e.message : String(e)
       process.stderr.write(`起動に失敗しました: ${message}\n`)
       process.exit(1)

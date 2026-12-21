@@ -5,7 +5,7 @@
 
 import type { ProjectGroup } from "../../shared/index.js"
 import { clear, el } from "../dom.js"
-import { renderProjectGroup, type GroupRenderOptions } from "./projectGroup.js"
+import { renderProjectGroup } from "./projectGroup.js"
 
 /** 空一覧時に表示する日本語メッセージ（NFR-201）。 */
 export const EMPTY_MESSAGE = "表示できるタスクがありません。"
@@ -14,13 +14,8 @@ export const EMPTY_MESSAGE = "表示できるタスクがありません。"
  * 一覧コンテナへ ProjectGroup[] を描画する。
  * 既存内容をクリアし、DocumentFragment 経由で一括挿入する（性能配慮）。
  * 空配列の場合は空状態メッセージを表示する（EDGE-101）。
- * options で行・見出しに操作 UI / エラーを差し込める（TASK-0021/0024）。
  */
-export function renderList(
-  container: Element,
-  groups: ProjectGroup[],
-  options: GroupRenderOptions = {},
-): void {
+export function renderList(container: Element, groups: ProjectGroup[]): void {
   clear(container)
   if (groups.length === 0) {
     container.appendChild(
@@ -34,7 +29,7 @@ export function renderList(
   }
   const frag = document.createDocumentFragment()
   for (const group of groups) {
-    frag.appendChild(renderProjectGroup(group, options))
+    frag.appendChild(renderProjectGroup(group))
   }
   container.appendChild(frag)
 }
