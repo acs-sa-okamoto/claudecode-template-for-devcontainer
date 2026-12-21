@@ -40,6 +40,7 @@ argument-hint: "[機能名 / 空（docs/spec から自動検出）]"
 出力先 `docs/spec/{機能名}/design/`（無ければ `mkdir -p`）。**beam3 のテンプレート形式を踏襲**する（beam3-design のテンプレートは**リポジトリ直下 `.claude/skills/beam3-design/templates/` → 無ければ `~/.claude/skills/beam3-design/templates/`** の順で解決して読む。どちらにも無ければ一般的な設計文書形式で記述）。
 
 - **`change-plan.md`（必ず生成・このスキルの核）**: `templates/change-plan-template.md` に従う。**触るファイル一覧（新規/改修）を INT・FR に紐付け**、既存契約の拡張・データ/スキーマ変更・規約踏襲方針を記述する。
+  - **依存と暗号の変化**（6 節）: 足す依存は理由とライセンスを、新しく使う暗号は方式と提供元（ライブラリ・プラットフォーム）を書き、ガードレール（P0-CRYPTO-1・P1-DEP-1）に照らす。部品表（`docs/bom/`）があれば、今の棚卸し（`crypto-inventory.json`）で同じ用途の暗号が既にないかを確かめ、あれば合わせる。
 - **`interfaces.*` / `database-schema.*` / `api-endpoints.md`**: **この機能で契約が変わる場合のみ**生成（既存契約の拡張差分として）。変わらないなら生成せず「既存を流用（変更なし）」と change-plan に明記。
   - **API エンドポイントを新設・変更する場合**は、`beam3-design/references/api-design.md` を読む（解決順: リポジトリ直下 `.claude/skills/` → `~/.claude/skills/`）。ただし **API-0（一貫性が最優先）** のとおり、**既存 API の流儀がリファレンスより上位**である。既存が本書と違う書き方で統一されているなら既存に合わせ、逸脱の理由を change-plan に一言残す。新規に決める部分だけリファレンスの判断基準（ステータスコード・エラー形式・ページネーション等）を使う。
 - **`architecture.md`**: 機能がアーキ構成に影響する場合のみ（差分）。影響しないなら省略し change-plan に一言。

@@ -92,6 +92,16 @@ code-atlas は次を行う（詳細は code-atlas の SKILL.md の「鮮度の�
 - 反映したら `git commit -m "power6: update code-atlas"`（機能の修正と混ぜない。git 管理外ならスキップ）。この後の 6-2（own）で `power6-{機能名}` の PR に載る。upstream モードでは作業ブランチに残り、PR からは除外される（6-3）。
 - 開発ごとの実装の索引（`docs/tasks/{機能名}/code-map.md`）は、この機能の記録としてそのまま残す。
 
+## step5-3: 部品表（SBOM・CBOM）の更新（★PR を出す前に）
+
+部品表（`docs/bom/bom.config.json`）があるリポジトリだけ行う。無ければ理由を一言述べて飛ばす（入れるのは power0・beam5。ここでは入れない）。
+
+1. `Skill(skill="bom", args="update $TRUNK")` を実行する。棚卸しに無い暗号の使用・場所のずれを直し、SBOM と CBOM を作り直し、`check` の 5 行がすべて ✅ になるまで行う。
+2. **変更計画と突き合わせる**: bom が返す変化の要約（依存の増減・暗号の項目の増減）を、change-plan の「6. 依存と暗号の変化」と比べる。計画に無い依存・暗号が増えていたら、要るものかを確かめる（不要なら外す。要るなら理由を conformance-report の備考に書く）。
+3. **見るべき点**: bom の review の観点（増えた部品のライセンス・弱いとされる暗号・暗号の自前実装）で指摘があれば、CRITICAL/HIGH に当たるものは step5 と同じく直す。
+4. `git commit -m "power6: update SBOM/CBOM"`（機能の修正と混ぜない）。
+5. 変化の要約は、6-2 の PR 本文に載せる。
+
 ## step6: Git ファイナライズ（PR ＋ 再レビュー）
 
 ### 6-1. PR モードの判定
@@ -113,14 +123,14 @@ $TRUNK
 ```
 
 - `Skill(skill="beam-sync", args="{機能名} power6")` を実行する。conformance-report・回帰の記録・このステップで入れた修正・反映した地図帳（step5-2）が `power6-{機能名}` ブランチに載り、最上段の PR になる。base は自動で「open な PR を持つ最も高い実装フェーズ」に解決される。
-- **PR 本文には検証結果を載せる**（beam-sync が power6 用の要約項目に従って生成する）: 要件適合（⭕/🟢/❌）、回帰結果（各 REG: 維持/影響）、実環境動作（QA-1〜5）、UI の磨き上げの結果、統合レビュー結果、地図帳の根拠の再検証結果。
+- **PR 本文には検証結果を載せる**（beam-sync が power6 用の要約項目に従って生成する）: 要件適合（⭕/🟢/❌）、回帰結果（各 REG: 維持/影響）、実環境動作（QA-1〜5）、UI の磨き上げの結果、統合レビュー結果、地図帳の根拠の再検証結果、部品表の変化（step5-3。依存の増減・暗号の項目の増減）。
 - **step5 の修正が下位フェーズのコードに及ぶ場合**: 原則は**この power6 層にまとめてコミットする**（下位ブランチへ差し戻して restack しない）。指摘はレイヤーをまたぐのが普通で、差し戻すと上位すべてのリベースが要る。ただし「Phase 2 の実装そのものが誤っている」など**そのフェーズの PR の主張が成り立たなくなる**場合だけは、当該フェーズブランチに戻して修正し、`gh stack sync` で追従する。
 - power の生成物も含めて PR してよい（自分の repo なので）。
 
 ### 6-3. 本家 upstream モード（ケースA・★PR をクリーンに）
 **PR には「機能コードの差分」だけを入れ、power の process 生成物は混ぜない**（レビュアーのノイズ・マージ阻害を防ぐ）。
 
-除外する process 生成物: `.beam/`（既に `.git/info/exclude`）・**`.claude/`（あなたのスキル・設定＝repo に同梱していても本家 PR には入れない）**・`.devcontainer/`・`CLAUDE.md`・`docs/spec/{機能名}/`・`docs/tasks/{機能名}/`・**`docs/implements/`（tdd/direct の実装記録）**・**`docs/revisions/`（revise の改定記録）**・**`docs/code-atlas/`（コードの地図帳）**・`docs/code-map.md`（旧版の地図が残っている場合）・`docs/reviews/`・**`docs/ui/`（ui-design の画面の決まり・画面台帳・backlog）**・`data/tasks.db`。撮影画像の `.ui-shots/` は `.git/info/exclude` 済み。**characterization テストも既定で除外**（ローカルの安全網。CLAUDE.md の「挙動ベースライン」に記載されたパスを `:(exclude)` に加える。リファクタで挙動不変を示したい場合のみ含める）。
+除外する process 生成物: `.beam/`（既に `.git/info/exclude`）・**`.claude/`（あなたのスキル・設定＝repo に同梱していても本家 PR には入れない）**・`.devcontainer/`・`CLAUDE.md`・`docs/spec/{機能名}/`・`docs/tasks/{機能名}/`・**`docs/implements/`（tdd/direct の実装記録）**・**`docs/revisions/`（revise の改定記録）**・**`docs/code-atlas/`（コードの地図帳）**・`docs/code-map.md`（旧版の地図が残っている場合）・`docs/reviews/`・**`docs/ui/`（ui-design の画面の決まり・画面台帳・backlog）**・`data/tasks.db`。撮影画像の `.ui-shots/` は `.git/info/exclude` 済み。**部品表（`docs/bom/`・`scripts/bom/`・`.github/workflows/bom.yml`）は、本家に元から無ければ除外する**（fork で入れたものは本家の持ち物ではない。本家にあるなら機能の差分として含める）。**characterization テストも既定で除外**（ローカルの安全網。CLAUDE.md の「挙動ベースライン」に記載されたパスを `:(exclude)` に加える。リファクタで挙動不変を示したい場合のみ含める）。
 
 手順（work ブランチ `feature/{機能名}` は全履歴付きでローカルに残し、別に**クリーン PR ブランチ**を作る）:
 ```bash
@@ -177,14 +187,15 @@ power1 の②で **基点が別の機能のブランチ（未マージの先行�
 - `gh` 未認証・非 git の場合は push/PR をスキップし、**手動手順を案内**（検証自体は完了として報告）。
 
 ## step7: 完了報告
-- **地図帳の鮮度をもう一度確かめる**: step5-2 の後にコードを直した場合（6-4 の再レビューを受けた修正など）は、step5-2 をもう一度行ってから報告する。古い検証リビジョンのまま残さない。
+- **地図帳の鮮度をもう一度確かめる**: step5-2 の後にコードを直した場合（6-4 の再レビューを受けた修正など）は、step5-2 をもう一度行ってから報告する。古い検証リビジョンのまま残さない。部品表も同じで、step5-3 の後に依存や暗号を使うコードを直したら step5-3 をやり直す。
 - 完了報告:
   - build/test/lint（green）、実環境動作の結果、**回帰結果（各 REG: 維持/影響）**
   - 要件適合（⭕ {n} / ❌ {n} / 🟢 {n}、`conformance-report.md` へのリンク）
   - UI の磨き上げ（画面に触った場合）: A 層の候補 最初 → 最後、直した数、backlog に送った ID、人間の確認の結果（`ui-polish-report.md` へのリンク）
   - レビュー結果（修正ラウンド数、**CRITICAL/HIGH = 0**、**既知の LOW/MEDIUM 一覧**）
   - **地図帳への反映（直したファイル・検証した根拠 N 件 / 失敗 0 件 / 疑い 0 件 / 検証リビジョン更新済み）**
-  - **PR の URL**
+  - 部品表の更新（部品表があるとき）: 依存の増減・暗号の項目の増減・`check` が ✅ か・change-plan に無かった依存や暗号
+  - **PR の URL**。PR の上の「SBOM・CBOM の確認」の要約欄（警告が出ていないか）も見るよう伝える
 - power ワークフロー（power1〜6）の完了を宣言する。
 
 > **AI 生成コードは人間がレビューし、最終責任を持つ。AI は最終承認者ではない。** PR のマージは人間が判断する。

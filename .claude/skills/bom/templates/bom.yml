@@ -1,0 +1,83 @@
+# SBOM（依存の部品表）と CBOM（暗号の部品表）を確かめる（docs/bom/README.md）。bom スキルの templates/bom.yml から作った。
+#
+# - PR: 依存とコードから作り直し、コミットされた docs/bom/ と比べて、違いを「警告」と実行の要約欄に出す。
+#   古いことは失敗にしない（警告で運用を始め、安定したら --strict を付けて失敗に切り替える）。
+#   確かめられなかったとき（cdxgen の失敗・設定の誤り）だけ失敗にする（緑のまま何も確かめていない状態を作らない）。
+# - main: 同じ確認をしたうえで、日時の入った完全版を Actions の成果物に残す（90 日）。
+# - デプロイとは別のワークフローにする。部品表の処理が失敗しても、デプロイを止めないため。
+# - シークレットは一切使わない。権限は読むだけ。外部の Action はコミットのハッシュで固定する。
+# - 生成ツール cdxgen は、アプリの依存に入れず、版を固定して npx で取る（docs/bom/bom.config.json）。
+name: bom
+
+on:
+  pull_request:
+    paths:
+      # {{依存とコードの場所。init がスタックに合わせて書く（bom スキルの references/stacks.md）}}
+      - package.json
+      - pnpm-lock.yaml
+      - src/**
+      - docs/bom/**
+      - scripts/bom/**
+      - .github/workflows/**
+  push:
+    branches: [main]
+    paths:
+      # {{pull_request と同じ一覧}}
+      - package.json
+      - pnpm-lock.yaml
+      - src/**
+      - docs/bom/**
+      - scripts/bom/**
+      - .github/workflows/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bom-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bom:
+    name: SBOM・CBOM の確認
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: チェックアウト
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ── ここから: 依存の用意（init がスタックに合わせて書き換える。references/stacks.md）──
+      # cdxgen は Node.js 20 以上で動くので、どのスタックでも Node.js を用意する。
+      # 部品のライセンスなどを正しく拾うため、依存は lockfile どおりに入れてから作る。
+      - name: pnpm の用意（版は package.json の packageManager）
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Node.js の用意（版は package.json の engines.node）
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: 依存のインストール（lockfile 固定）
+        run: pnpm install --frozen-lockfile
+      # ── ここまで ──
+
+      - name: SBOM・CBOM の確認（PR。違いは警告と要約欄に出す）
+        if: github.event_name == 'pull_request'
+        run: node scripts/bom/bom.mjs check
+
+      - name: SBOM・CBOM の確認と完全版の作成（main）
+        if: github.event_name != 'pull_request'
+        run: node scripts/bom/bom.mjs check --full bom-out
+
+      - name: 完全版を成果物に残す
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bom-${{ github.sha }}
+          path: bom-out/
+          retention-days: 90
+          if-no-files-found: error
