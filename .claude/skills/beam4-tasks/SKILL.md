@@ -395,7 +395,7 @@ PRAGMA user_version = 2;
 ```
 
 - `foreign_keys = ON`: 将来の外部キー制約に備える
-- `journal_mode = WAL`: Notion 同期など並行アクセスに対する安全性を確保
+- `journal_mode = WAL`: ダッシュボードの読み取りと各スキルの書き込みが同時に起きても安全にする
 - `user_version = 2`: スキーマバージョン管理（マイグレーション用。現行スキーマは v2 = ストーリーポイント列を含む）
 
 **日時のタイムゾーン（JST固定）**:
@@ -444,9 +444,6 @@ CREATE TABLE IF NOT EXISTS "{要件名}" (
   blocked_by           TEXT,           -- 前提タスクID。複数ある場合はカンマ区切り（例: "TASK-0001,TASK-0002"）。無ければ NULL
   created_at           TEXT    NOT NULL DEFAULT (datetime('now', '+9 hours')),
   updated_at           TEXT    NOT NULL DEFAULT (datetime('now', '+9 hours')),
-  update_badge         INTEGER NOT NULL DEFAULT 1,
-  notion_sync_status   TEXT    NOT NULL DEFAULT 'not_synced'
-                                CHECK (notion_sync_status IN ('not_synced', 'synced', 'pending_deletion', 'sync_failed', 'syncing')),
   is_deleted           INTEGER NOT NULL DEFAULT 0,
   task_file            TEXT    NOT NULL
 );
@@ -466,9 +463,11 @@ ALTER TABLE "{要件名}" ADD COLUMN complexity     TEXT;
 ALTER TABLE _projects  ADD COLUMN total_story_point REAL NOT NULL DEFAULT 0;
 ```
 
+**以前の版で作ったテーブルに残る列**: 以前の版は Notion 連携のために `update_badge`・`notion_sync_status` の列も作っていた。既存のテーブルにはこの 2 列が残るが、どのスキルもダッシュボードも読まず、書き込みでも指定しない（既定値が入るだけ）。消さなくてよい（SQLite の列の削除はテーブルの作り直しになり、壊すほうが危ない）。
+
 **`updated_at` 自動更新トリガー**:
 
-`updated_at` が明示的に更新されていない場合のみ自動更新する。Notion 同期側など他処理が UPDATE する場合の安全網。
+`updated_at` が明示的に更新されていない場合のみ自動更新する。ほかのスキルが状態だけを UPDATE する場合（tdd-implement の `status='done'` など）の安全網。
 
 ```sql
 CREATE TRIGGER IF NOT EXISTS "trg_{要件名}_set_updated_at"
@@ -500,8 +499,6 @@ END;
 | `blocked_by` | TEXT | NULL可 | — | 前提タスクID（複数ならカンマ区切り）。無ければ NULL |
 | `created_at` | TEXT | NOT NULL | `datetime('now', '+9 hours')` | **JST**（例: `2026-05-28 12:34:56` = JST。タイムゾーン記号は省略） |
 | `updated_at` | TEXT | NOT NULL | `datetime('now', '+9 hours')` | **JST**。UPSERT 時は現在時刻（JST）に更新（トリガーでも自動更新） |
-| `update_badge` | INTEGER | NOT NULL | `1` | 「未同期」フラグ。書き込み・更新時 `1`、Notion 同期後 `0` |
-| `notion_sync_status` | TEXT | NOT NULL | `'not_synced'` | `not_synced` / `synced` / `pending_deletion` / `sync_failed` / `syncing` |
 | `is_deleted` | INTEGER | NOT NULL | `0` | 論理削除フラグ（0=有効, 1=削除済） |
 | `task_file` | TEXT | NOT NULL | — | タスクファイルの相対パス（例: `docs/tasks/{要件名}/TASK-0001.md`） |
 
@@ -519,7 +516,7 @@ END;
 
 #### 4.7.4 データ書き込み（UPSERT パターン）
 
-全タスクをまとめて **UPSERT** する。`task_id` の重複時は既存行を更新し、`updated_at` を現在時刻に、`update_badge` を `1` にリセットする。最後に `_projects` メタデータも更新する。**全体を 1 つのトランザクションで囲む**こと。
+全タスクをまとめて **UPSERT** する。`task_id` の重複時は既存行を更新し、`updated_at` を現在時刻にする。最後に `_projects` メタデータも更新する。**全体を 1 つのトランザクションで囲む**こと。
 
 ```sql
 BEGIN TRANSACTION;
@@ -539,8 +536,7 @@ ON CONFLICT(task_id) DO UPDATE SET
   complexity     = excluded.complexity,
   blocked_by     = excluded.blocked_by,
   task_file      = excluded.task_file,
-  updated_at     = datetime('now', '+9 hours'),
-  update_badge   = 1;
+  updated_at     = datetime('now', '+9 hours');
 
 -- ...全タスク分繰り返し
 
@@ -557,8 +553,8 @@ COMMIT;
 ```
 
 **書き込みルール**:
-- 要件名テーブルへの `INSERT` 文では `status` / `created_at` / `updated_at` / `update_badge` / `notion_sync_status` / `is_deleted` を**指定しない**
-  - これにより新規行はデフォルト値が適用され、既存行の UPSERT 時は `status` / `created_at` / `notion_sync_status` / `is_deleted` の既存値が保持される
+- 要件名テーブルへの `INSERT` 文では `status` / `created_at` / `updated_at` / `is_deleted` を**指定しない**
+  - これにより新規行はデフォルト値が適用され、既存行の UPSERT 時は `status` / `created_at` / `is_deleted` の既存値が保持される
 - 文字列にシングルクォートを含む場合は SQL エスケープ（`'` → `''`）する
 - **`content` には「タスク概要」＝ 1〜3文・200字以内の要約**を渡す。**TASK-*.md の本文や全文を入れてはならない**
   - 作り方: TASK-*.md の `## タスク概要` セクションを 1〜3文に圧縮する（**そのままコピーしない**）。見出し・箇条書き・表・リンクなど Markdown 記法は含めず、地の文だけにする
@@ -566,7 +562,7 @@ COMMIT;
   - ✅ 良い例: `モーダルの器として @radix-ui/react-dialog を導入し、既存の依存方針に例外と理由を明記する。`
   - ❌ 悪い例: `# TASK-0001: ...` で始まる TASK ファイルの全文／`NULL`（空）のまま放置
   - **空にしない。** 未記入だと一覧でタスクの中身が一切読めなくなる
-  - **なぜ**: この列はダッシュボード（TaskBridge）の「内容」列と Notion 同期の本文に**そのまま・切り詰めなしで**描画される。全文を入れると一覧が読めなくなるうえ、**Notion 同期は `content` を1つの rich_text として分割せずに送る**ため、Notion の上限（1オブジェクト 2,000字）を超えた行は**同期そのものが失敗する**
+  - **なぜ**: この列はダッシュボードの「内容」列に**そのまま・切り詰めなしで**描画される。全文を入れると一覧が読めなくなる
 - `blocked_by` が空の場合は `NULL` を渡す（`''` ではない）
 - `story_point` / `buffer_percent` / `complexity` は 4.3.2 の見積もり結果を渡す
   - `story_point`（REAL）と `buffer_percent`（INTEGER）はクォートしない

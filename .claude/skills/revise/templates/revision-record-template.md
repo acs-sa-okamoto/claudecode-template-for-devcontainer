@@ -43,7 +43,7 @@
 - 仕様更新: [ファイルと ID]
 - 設計再生成: [ファイル一覧。なければ「なし」]
 - TASK 更新: [N] 件 / 新規: [K] 件 / 廃止: [M] 件（削除タスク起票: [有/無]）
-- tasks.db: 再キュー [N] 件（status→ready・update_badge=1）
+- tasks.db: 再キュー [N] 件（status→ready）
 - conformance-report: [M] 行を ⏳ 要再検証化
 - prep.md / understanding-brief: [同期内容。なければ「変更なし」]
 

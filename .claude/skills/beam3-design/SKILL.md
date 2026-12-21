@@ -113,7 +113,7 @@ skill 本文内でテンプレートを参照する際の名称と、実ファ�
   - **beam の task DB（`data/tasks.db`）を読むアプリの場合**は、beam4 の実スキーマを前提とする:
     - テーブル名 = **要件名（ケバブケース＝ハイフン入り。例 `task-bridge`）**。識別子はクォートして扱い、ハイフンを除外しない
     - `task_id` は **TEXT（例 `"TASK-0001"`）**。数値ではなく文字列として設計する
-    - 主な列: `task_id, title, content, status, notion_sync_status, is_deleted, update_badge, created_at, updated_at`（ほか phase / story_point 等）
+    - 主な列: `task_id, title, content, status, is_deleted, created_at, updated_at`（ほか phase / story_point 等）
 
 - **収集情報のサマリー作成**
   - 定義済み要件・未定義部分の特定

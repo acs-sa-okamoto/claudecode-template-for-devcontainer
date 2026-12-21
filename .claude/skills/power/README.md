@@ -105,7 +105,7 @@ mkdir -p <対象repo>/.claude && cp -r "$T/.claude/skills" <対象repo>/.claude/
 
 `data/tasks.db` の状況をブラウザで見たいとき、`power0-onboard` がテンプレの `.beam/dashboard/`（Node 24 の自己完結アプリ）を repo にコピーし、devcontainer に**ダッシュボード専用の Node**（ローカル feature `beam-dashboard`）＋ ポート 3939 を追加する。
 
-- 起動は **`beam-dashboard`**。**view モード**（Notion 不要・読取専用）で `http://localhost:3939/` に一覧表示。power4 が `data/tasks.db` を作るまでは空一覧（正常）。power の tasks.db は **beam4 互換スキーマ**なのでそのまま表示される。
+- 起動は **`beam-dashboard`**。読み取り専用で `http://localhost:3939/` に一覧表示（設定は要らない）。power4 が `data/tasks.db` を作るまでは空一覧（正常）。power の tasks.db は **beam4 互換スキーマ**なのでそのまま表示される。
 - **プロジェクトの Node のバージョンは変わらない**。専用の Node はプロジェクトとは別の場所に入り、PATH にも足さない。公式の node feature で入れると PATH の先頭に入り、レガシーの Node 16 や 18 まで置き換えてしまうので使わない。Node を使わないプロジェクトでも同じ（Node は見えないまま）。
 - `bash .beam/dashboard/run.sh` を直接実行すると、プロジェクトの Node で動いてしまうので、`beam-dashboard` から起動する。
 - **`.beam/` は `.git/info/exclude` に入れる**（あなたのツールであり repo 本体・PR に混ぜない。**OSS 貢献では PR を汚さないため必須**）。
@@ -165,7 +165,7 @@ code <path>   # VS Code でクローンしたフォルダを開く → 以降 /p
 開発途中・完了後を問わず、**確定済みの仕様・設計を変更する**ときは `/revise` を使う（変更の再入口）。対象が**完了済み**の機能なら、その機能の TASK・tasks.db・適合レポートは読まず、仕様を直して担い手（引き金の power 機能／新しい機能／実装は不要）を決める。
 
 - 入口は2つ: `/revise REQ-05 …変更内容…`（**意図先行・推奨**）／手編集後に `/revise`（git diff から検出）
-- 影響は既存成果物（カバレッジ行列・conformance・TASK の要件リンク・change-plan・実装の索引 code-map・地図帳 code-atlas）から **ID レベルで導出**し、🔵🟡🔴（=「影響あり」という判断の確からしさ）で提示 → 承認 → 上流更新 → 下流の部分再生成 → **影響タスクを再キュー**（`update_badge=1` でダッシュボードに「更新あり」表示）
+- 影響は既存成果物（カバレッジ行列・conformance・TASK の要件リンク・change-plan・実装の索引 code-map・地図帳 code-atlas）から **ID レベルで導出**し、🔵🟡🔴（=「影響あり」という判断の確からしさ）で提示 → 承認 → 上流更新 → 下流の部分再生成 → **影響タスクを再キュー**（状態を `ready` に戻し、ダッシュボードで未着手に戻って見える）
 - 再実装は beam5/power5、再検証はゲートが担当（revise は整合回復まで）。改定記録は `docs/revisions/` に残る
 - beam5/power5/power6 は「上流だけ新しい」drift を検知すると `/revise` を促す（自動検知・手動実行）
 

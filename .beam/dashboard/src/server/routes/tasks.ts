@@ -1,11 +1,11 @@
 // TASK-0015: GET /api/tasks ルート（タスク一覧 API）
 //
-// 役割: mergeTasks(reader, store)（TASK-0008）のマージ結果（ProjectGroup[]）を
+// 役割: listProjectGroups(reader) の結果（ProjectGroup[]）を
 // GetTasksResponse 形式（{ projects }）で返す。最大 1000 件を一括返却し
 // ページネーションは行わない（NFR-001）。
 //
-// 依存注入: listTasks（= () => mergeTasks(reader, store)）を受け取り、
-// 実 TaskReader / MetaStore を直接 import しない。これにより実 DB 非依存テストが可能。
+// 依存注入: listTasks（= () => listProjectGroups(reader)）を受け取り、
+// 実 TaskReader を直接 import しない。これにより実 DB 非依存テストが可能。
 //
 // セキュリティ（P0 / NFR-303）:
 // - DB 接続/読取の失敗はクラッシュさせず DB_CONNECTION_FAILED を返す（フェイルクローズ）。
@@ -24,8 +24,8 @@ import {
 /** タスク一覧ルートの依存（テストでフェイク注入可能）。 */
 export interface TasksRouterDeps {
   /**
-   * マージ済みのタスク一覧を返す。
-   * 本番では `() => mergeTasks(reader, store)` を渡す。
+   * プロジェクト別のタスク一覧を返す。
+   * 本番では `() => listProjectGroups(reader)` を渡す。
    * DB 接続/読取エラー時は例外（SourceDbConnectionError 等）を throw してよい。
    */
   listTasks: () => ProjectGroup[]
@@ -43,7 +43,7 @@ export function createTasksRouter(deps: TasksRouterDeps): Hono {
 
   router.get("/", (c) => {
     try {
-      // マージ・並び替え・pending_deletion 保持はサービス層（mergeTasks）が担保。
+      // グルーピング・並び替えはサービス層（listProjectGroups）が担保。
       const projects = deps.listTasks()
       const body: GetTasksResponse = { projects }
       return c.json(ok(body))

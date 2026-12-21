@@ -128,7 +128,7 @@ argument-hint: "[要件名] [TASK-ID]"
   - **スコープ内**（このタスクの責務）: 未達として記録
   - **スコープ外**（他タスク起因）: 別タスクの課題として記録
 - 完了判定:
-  - ✅ **完全達成**: スコープ内テスト全通過＋AC/REQ カバレッジ 100%（列挙は全項目アサート済み）→ tasks.db を `status='done'`・`update_badge=1` に更新、TASK ファイルに完了マーク
+  - ✅ **完全達成**: スコープ内テスト全通過＋AC/REQ カバレッジ 100%（列挙は全項目アサート済み）→ tasks.db を `status='done'` に更新、TASK ファイルに完了マーク
   - ⚠️ **スコープ外問題あり**: タスク自体は完了扱いだが、別タスクの課題を明記
   - ❌ **未達**: 不足内容を記録し `in_progress` のまま
 - `<verify_report_template>` を使って `docs/implements/{要件名}/{TASK-ID}/verify-report.md` に保存

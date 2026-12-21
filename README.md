@@ -8,7 +8,7 @@ Claude Code + DevContainer で「曖昧な要望 → PRD → 要件定義 → �
 - **beam システム（開発の自動化）** — `.claude/skills/` に同梱されたスキル群が、要件定義から実装・
   Git 連携（フェーズ別 PR 作成）までを対話で自動化します。**これがこのテンプレートの本体です。**
 - **タスクダッシュボード（task-bridge）** — フォルダを開くと自動起動し、実装タスクの進捗を
-  ブラウザ（http://localhost:3939）でリアルタイム表示。Notion へのタスク転送もできます。
+  ブラウザ（http://localhost:3939）でリアルタイム表示します。
 - **DevContainer 完結** — Node 24 / pnpm / GitHub CLI / Claude Code を設定済み。ホスト環境を汚しません。
 
 ---
@@ -68,19 +68,19 @@ DevContainer が無いリポジトリでは、最初の `/power` で power0 が 
 
 ## タスクダッシュボード（task-bridge）
 
-beam4 が生成する `data/tasks.db` を読み取り専用で監視し、実装タスクの一覧・進捗・Notion 連携を
-ブラウザで提供する開発補助ツールです。フォルダを開くと自動起動し、VS Code 内タブ（ポート 3939）に表示されます。
+beam4 が生成する `data/tasks.db` を読み取り専用で監視し、実装タスクの一覧と進捗を
+ブラウザで表示する開発補助ツールです。フォルダを開くと自動起動し、VS Code 内タブ（ポート 3939）に表示されます。
 
 - タスク DB がまだ無い段階（beam4 より前）は「表示できるタスクがありません。」と表示されます。
 - アプリ本体・セットアップ・環境変数・開発コマンドの詳細: [.beam/dashboard/README.md](./.beam/dashboard/README.md)
 - 利用マニュアル（画面の見方・表示カラム・API・hook 連携・トラブルシューティング）: [task-bridge-manual.md](./task-bridge-manual.md)
 
-### Notion 連携の設定（任意）
+### 設定（任意）
 
-タスクダッシュボードの Notion 連携（full モード）に必要です。**`.beam/dashboard/.env.example` を真似て `.beam/dashboard/.env` を作成**してください。
+設定は要りません。ポートや読むタスク DB の場所を変えたいときだけ、**`.beam/dashboard/.env.example` を真似て `.beam/dashboard/.env` を作成**してください。
 
 ```bash
-cp .beam/dashboard/.env.example .beam/dashboard/.env   # → NOTION_API_TOKEN / NOTION_PARENT_PAGE_ID を記入
+cp .beam/dashboard/.env.example .beam/dashboard/.env   # → 変えたい値だけ記入
 ```
 
 > **注: この `.env` はダッシュボード専用であり、プロジェクトルートには置きません。**
@@ -88,9 +88,9 @@ cp .beam/dashboard/.env.example .beam/dashboard/.env   # → NOTION_API_TOKEN / 
 > 自動で読み込む）に混入し、`PORT` のような一般的な名前の変数が衝突します。
 > 製品コード側の環境変数は、そのアプリ自身の作法（Next.js なら `.env.local`）で管理してください。
 
-> `.env` が無くても起動はします（**view モード** = 閲覧専用。画面上部にバッジが出ます）。
-> その他の変数（`SOURCE_DB_PATH` など）は既定値のままで動きます。
-> 値の取得手順は [task-bridge-manual.md](./task-bridge-manual.md) を参照。`.env` は Git 管理外です（コミット禁止）。
+> `.env` が無くても、既定値（ポート 3939・`data/tasks.db`）のまま動きます。`.env` は Git 管理外です。
+> 以前の版の Notion 連携の設定（`NOTION_API_TOKEN` など）が `.env` に残っていても無視されます。不要になったトークンは
+> `.env` から消し、Notion の側でもインテグレーションを削除してください。
 
 ---
 

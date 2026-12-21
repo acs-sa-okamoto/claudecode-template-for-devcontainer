@@ -32,7 +32,6 @@ describe("loadAndRenderTasks", () => {
         projects: [
           {
             project: "alpha",
-            notionLinked: false,
             tasks: [
               {
                 taskId: "2",
@@ -42,9 +41,6 @@ describe("loadAndRenderTasks", () => {
                 status: "ready",
                 createdAt: "x",
                 updatedAt: "x",
-                notionSyncStatus: "not_synced",
-                isDeleted: false,
-                updateBadge: false,
               },
               {
                 taskId: "1",
@@ -54,9 +50,6 @@ describe("loadAndRenderTasks", () => {
                 status: "ready",
                 createdAt: "x",
                 updatedAt: "x",
-                notionSyncStatus: "not_synced",
-                isDeleted: false,
-                updateBadge: false,
               },
             ],
           },

@@ -21,7 +21,7 @@ class FakeEventSource implements SseSource {
   }
 }
 
-function makeTask(taskId: string, updateBadge = false): TaskView {
+function makeTask(taskId: string): TaskView {
   return {
     taskId,
     project: "p1",
@@ -30,9 +30,6 @@ function makeTask(taskId: string, updateBadge = false): TaskView {
     status: "ready",
     createdAt: "x",
     updatedAt: "x",
-    notionSyncStatus: "not_synced",
-    isDeleted: false,
-    updateBadge,
   }
 }
 

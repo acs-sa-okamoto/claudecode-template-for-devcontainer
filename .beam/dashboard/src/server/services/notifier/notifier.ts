@@ -7,7 +7,7 @@
 // ON のときのみ fireToast(count) を実行する（OFF なら発火しない＝EDGE-201。一覧更新は別経路）。
 //
 // 設計判断: ON/OFF 判定は「満了時点」に行う。これにより、ウィンドウ稼働中に OFF へ切り替えられた
-// 場合も満了時の発火を停止できる（EDGE-201）。通知設定の取得は MetaStore.getNotificationsEnabled
+// 場合も満了時の発火を停止できる（EDGE-201）。通知設定の取得は SettingsStore.getNotificationsEnabled
 // 互換の isEnabled 関数として注入する（DB 依存をテストから切り離す）。
 //
 // セキュリティ（P0/NFR-104）: 件数のみを扱い、トースト本文・ログに機密情報・個人情報を含めない。

@@ -12,9 +12,6 @@ function makeTask(taskId: string): TaskView {
     status: "ready",
     createdAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
-    notionSyncStatus: "not_synced",
-    isDeleted: false,
-    updateBadge: false,
   }
 }
 
@@ -31,8 +28,8 @@ describe("renderList", () => {
 
   it("複数グループを描画する", () => {
     const groups: ProjectGroup[] = [
-      { project: "a", notionLinked: false, tasks: [makeTask("1")] },
-      { project: "b", notionLinked: true, tasks: [makeTask("2")] },
+      { project: "a", tasks: [makeTask("1")] },
+      { project: "b", tasks: [makeTask("2")] },
     ]
     const container = document.createElement("div")
     renderList(container, groups)
@@ -45,7 +42,7 @@ describe("renderList", () => {
     // 【期待される動作】5 秒（5000ms）以内に完了
     const tasks = Array.from({ length: 1000 }, (_, i) => makeTask(String(i + 1)))
     const groups: ProjectGroup[] = [
-      { project: "big", notionLinked: false, tasks },
+      { project: "big", tasks },
     ]
     const container = document.createElement("div")
     const start = performance.now()

@@ -84,7 +84,7 @@ export class TaskReader {
    * @param sourceDbPath ソース DB ファイルパス（AppConfig.SOURCE_DB_PATH）
    *
    * コンストラクタでは接続しない（遅延オープン）。ソース DB は beam が後から生成する
-   * ため、起動時点で不在でもクラッシュさせない（view モードで「タスクがまだ無い」状態を
+   * ため、起動時点で不在でもクラッシュさせない（「タスクがまだ無い」状態を
    * 空一覧として扱う）。実際の接続は最初の読取時に getDb() で行う。
    */
   constructor(sourceDbPath: string) {
@@ -214,7 +214,7 @@ export class TaskReader {
       taskId: row.task_id,
       project,
       title: row.title,
-      // content は NULL 許容（schema.sql 参考形状）。空文字へ正規化して型に合わせる。
+      // content は NULL 許容（database-schema.sql の参考形状）。空文字へ正規化して型に合わせる。
       content: row.content ?? "",
       status: row.status as TaskStatus,
       createdAt: row.created_at,

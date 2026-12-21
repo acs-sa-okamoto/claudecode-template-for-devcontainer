@@ -1,24 +1,17 @@
 // TASK-0015: GET /api/tasks ルートの単体・統合テスト。
 //
-// ルートは listTasks（= mergeTasks(reader, store) のラッパ）を注入で受ける。
-// 実 Notion / 実ソース DB に依存せず、フェイク listTasks や :memory: MetaStore で検証する。
+// ルートは listTasks（= listProjectGroups(reader) のラッパ）を注入で受ける。
+// 実ソース DB に依存せず、フェイク listTasks やフェイク Reader で検証する。
 
-import Database from "better-sqlite3"
-import { readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { Hono } from "hono"
 import type { ProjectGroup, SourceTask } from "../../shared/index.js"
-import { MetaStore } from "../services/meta-store.js"
-import { mergeTasks, type SourceTaskProvider } from "../services/task-merger.js"
+import {
+  listProjectGroups,
+  type SourceTaskProvider,
+} from "../services/task-list.js"
 import { SourceDbConnectionError } from "../services/task-reader.js"
 import { createTasksRouter } from "./tasks.js"
-
-const SCHEMA_PATH = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../db/schema.sql",
-)
 
 /** listTasks を注入した Hono アプリを作る（テスト用最小マウント）。 */
 function makeApp(listTasks: () => ProjectGroup[]): Hono {
@@ -29,7 +22,6 @@ function makeApp(listTasks: () => ProjectGroup[]): Hono {
 
 const group = (project: string, taskIds: string[]): ProjectGroup => ({
   project,
-  notionLinked: false,
   tasks: taskIds.map((taskId) => ({
     taskId,
     project,
@@ -38,9 +30,6 @@ const group = (project: string, taskIds: string[]): ProjectGroup => ({
     status: "ready",
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
-    notionSyncStatus: "not_synced",
-    isDeleted: false,
-    updateBadge: false,
   })),
 })
 
@@ -61,7 +50,7 @@ describe("GET /api/tasks", () => {
   })
 
   it("TC-02: 各プロジェクト内が task_id 昇順", async () => {
-    // 【テスト目的】tasks が task_id 昇順で返ること（mergeTasks がソート済み）。
+    // 【テスト目的】tasks が task_id 昇順で返ること（listProjectGroups がソート済み）。
     // 【テスト内容】昇順の ProjectGroup を返す。
     // 【期待される動作】tasks の taskId が [1,2,3]。
     const app = makeApp(() => [group("projA", ["1", "2", "3"])])
@@ -114,26 +103,21 @@ describe("GET /api/tasks", () => {
     expect(body.error.code).toBe("DB_CONNECTION_FAILED")
   })
 
-  it("TC-E2E-01: 実 MetaStore + フェイク Reader で mergeTasks 経由の一覧が返る", async () => {
-    // 【テスト目的】実 SQLite メタ DB と mergeTasks を結線した listTasks が機能すること。
-    // 【テスト内容】:memory: MetaStore と SourceTaskProvider を mergeTasks に渡す。
-    // 【期待される動作】マージ済み一覧が project 別・task_id 昇順で返る。
-    const db = new Database(":memory:")
-    db.pragma("foreign_keys = ON")
-    db.exec(readFileSync(SCHEMA_PATH, "utf8"))
-    const store = new MetaStore(db)
-
+  it("TC-E2E-01: フェイク Reader で listProjectGroups 経由の一覧が返る", async () => {
+    // 【テスト目的】listProjectGroups を結線した listTasks が機能すること。
+    // 【テスト内容】SourceTaskProvider を listProjectGroups に渡す。
+    // 【期待される動作】一覧が project 別・task_id 昇順で、ソースの値のまま返る。
     const sources: SourceTask[] = [
       { taskId: "2", project: "projA", title: "b", content: "", status: "ready", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" },
       { taskId: "1", project: "projA", title: "a", content: "", status: "ready", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" },
     ]
     const reader: SourceTaskProvider = { readAllTasks: () => sources }
 
-    const app = makeApp(() => mergeTasks(reader, store))
+    const app = makeApp(() => listProjectGroups(reader))
     const res = await app.request("/api/tasks")
     const body = await res.json()
     expect(body.data.projects[0].project).toBe("projA")
     expect(body.data.projects[0].tasks.map((t: { taskId: string }) => t.taskId)).toEqual(["1", "2"])
-    db.close()
+    expect(body.data.projects[0].tasks[0]).toEqual(sources[1])
   })
 })

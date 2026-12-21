@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # beam タスクダッシュボードを起動する。
 #
-# モードは自動判定する（環境変数 BEAM_DASHBOARD_MODE で明示指定も可）:
-#   - このディレクトリの .env に NOTION_API_TOKEN と NOTION_PARENT_PAGE_ID が
-#     両方とも設定されていれば → full（Notion 連携あり。.env を読み込む）
-#   - そうでなければ                                         → view（閲覧専用・Notion 不要）
+# 設定（すべて任意）:
+#   - このディレクトリの .env（.beam/dashboard/.env）に SOURCE_DB_PATH / PORT / APP_DB_PATH を
+#     書ける。優先順は「環境変数 > .env > 既定値」（PORT は BEAM_DASHBOARD_PORT が最優先）。
+#   - .env に今は使わない変数（以前の版の設定など）が残っていても無視される。
 #
 # 注: 以前は親プロジェクトの ../../.env を読んでいたが、ダッシュボード専用の設定を
 #     プロジェクトルートに置くと、同じリポジトリで動くアプリのフレームワーク（例: Next.js は
@@ -15,7 +15,7 @@
 # 共通:
 #   - このスクリプトのあるディレクトリ（.beam/dashboard）を CWD にして起動する。
 #     → 静的 UI は ./dist/web、メタ DB は ./data/app.db（ダッシュボード専用）に分離される。
-#   - SOURCE_DB_PATH は親プロジェクトの data/tasks.db を指す（../../data/tasks.db）。
+#   - SOURCE_DB_PATH の既定は親プロジェクトの data/tasks.db（../../data/tasks.db）。
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -31,34 +31,21 @@ fi
 
 ENVFILE=".env"
 
-# モード自動判定（明示指定があれば優先）。
-MODE="${BEAM_DASHBOARD_MODE:-}"
-if [ -z "$MODE" ]; then
-  if [ -f "$ENVFILE" ] \
-    && grep -qE '^[[:space:]]*NOTION_API_TOKEN=[^[:space:]]' "$ENVFILE" \
-    && grep -qE '^[[:space:]]*NOTION_PARENT_PAGE_ID=[^[:space:]]' "$ENVFILE"; then
-    MODE="full"
-  else
-    MODE="view"
-  fi
-fi
-export BEAM_DASHBOARD_MODE="$MODE"
-export SOURCE_DB_PATH="${SOURCE_DB_PATH:-../../data/tasks.db}"
-export PORT="${BEAM_DASHBOARD_PORT:-${PORT:-3939}}"
+# .env から 1 つの値を読む（シェルとしては実行しない。KEY=VALUE の行だけを見る）。
+# 前後の空白と、値を囲む引用符を取り除く。無ければ空文字。
+env_file_value() {
+  [ -f "$ENVFILE" ] || return 0
+  sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1=(.*)$/\\2/p" "$ENVFILE" \
+    | tail -n 1 \
+    | sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^\"(.*)\"\$/\\1/; s/^'(.*)'\$/\\1/"
+}
 
-# full モード（Notion 連携）では親プロジェクトの .env から NOTION_* 等を読み込む。
-NODE_ARGS=()
-if [ "$MODE" = "full" ]; then
-  if [ -f "$ENVFILE" ]; then
-    NODE_ARGS+=(--env-file="$ENVFILE")
-    echo "[beam dashboard] full モード（Notion 連携）で起動します。$ENVFILE を読み込みます。"
-  else
-    echo "[beam dashboard] full モードですが $ENVFILE がありません。view にフォールバックします。" >&2
-    export BEAM_DASHBOARD_MODE="view"
-  fi
-else
-  echo "[beam dashboard] view モード（閲覧専用・Notion 連携なし）で起動します。"
-fi
+# 環境変数 > .env > 既定値 の順で決める（node の --env-file は環境変数を上書きしないため、
+# ここで決めた値を export すれば .env の同名の値より優先される）。
+SOURCE_DB_PATH="${SOURCE_DB_PATH:-$(env_file_value SOURCE_DB_PATH)}"
+export SOURCE_DB_PATH="${SOURCE_DB_PATH:-../../data/tasks.db}"
+PORT="${BEAM_DASHBOARD_PORT:-${PORT:-$(env_file_value PORT)}}"
+export PORT="${PORT:-3939}"
 
 # 既存インスタンスがあれば停止してから起動し直す（再起動＝再表示用。外部コマンド非依存）。
 # これにより VS Code がポートを再検出し、Simple Browser タブが再び開く。
@@ -71,8 +58,10 @@ if [ -f "$PIDFILE" ]; then
   fi
 fi
 
+echo "[beam dashboard] http://localhost:${PORT}/ で起動します。"
 mkdir -p data
-node ${NODE_ARGS[@]+"${NODE_ARGS[@]}"} dist/server/index.js &
+# .env にある残りの設定（APP_DB_PATH など）は node が読み込む（無ければ何もしない）。
+node --env-file-if-exists="$ENVFILE" dist/server/index.js &
 SRV=$!
 echo "$SRV" > "$PIDFILE"
 

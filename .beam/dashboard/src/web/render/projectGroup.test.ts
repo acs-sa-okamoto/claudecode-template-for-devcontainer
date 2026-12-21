@@ -13,9 +13,6 @@ function makeTask(over: Partial<TaskView>): TaskView {
     status: "ready",
     createdAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
-    notionSyncStatus: "not_synced",
-    isDeleted: false,
-    updateBadge: false,
     ...over,
   }
 }
@@ -27,7 +24,6 @@ describe("renderProjectGroup", () => {
     // 【期待される動作】h2 にプロジェクト名が入り section の data-project に一致
     const group: ProjectGroup = {
       project: "alpha",
-      notionLinked: false,
       tasks: [makeTask({ taskId: "1" })],
     }
     const section = renderProjectGroup(group)
@@ -35,6 +31,8 @@ describe("renderProjectGroup", () => {
     expect(heading).not.toBeNull()
     expect(heading?.textContent).toBe("alpha")
     expect(section.dataset.project).toBe("alpha")
+    // 見出しの横に操作ボタン類は無い。
+    expect(section.querySelector("button")).toBeNull()
   })
 
   it("TC-02: 行が task_id 昇順に並ぶ", () => {
@@ -43,7 +41,6 @@ describe("renderProjectGroup", () => {
     // 【期待される動作】data-task-id が 1,2,3 の順
     const group: ProjectGroup = {
       project: "alpha",
-      notionLinked: false,
       tasks: [
         makeTask({ taskId: "3" }),
         makeTask({ taskId: "1" }),
@@ -63,18 +60,17 @@ describe("renderProjectGroup", () => {
     // 【期待される動作】文字列として表示され img 子要素が生成されない
     const group: ProjectGroup = {
       project: "alpha",
-      notionLinked: false,
       tasks: [makeTask({ title: "<img src=x onerror=alert(1)>" })],
     }
     const section = renderProjectGroup(group)
     expect(section.querySelector("img")).toBeNull()
-    const title = section.querySelector<HTMLElement>(".row-title")
+    const title = section.querySelector<HTMLElement>('[data-testid="row-title"]')
     expect(title?.textContent).toBe("<img src=x onerror=alert(1)>")
   })
 
   it("change 2: 列見出しを指定順で表示する", () => {
-    // 【テスト目的】表ヘッダが REQ-002 の列順（+操作）で並ぶこと
-    const group: ProjectGroup = { project: "alpha", notionLinked: false, tasks: [] }
+    // 【テスト目的】表ヘッダが REQ-002 の列順で並ぶこと
+    const group: ProjectGroup = { project: "alpha", tasks: [] }
     const section = renderProjectGroup(group)
     const headers = Array.from(section.querySelectorAll("thead th")).map(
       (th) => th.textContent,
@@ -86,10 +82,6 @@ describe("renderProjectGroup", () => {
       "作成日時",
       "更新日時",
       "ステータス",
-      "Notion連携",
-      "削除",
-      "更新",
-      "操作",
     ])
   })
 })

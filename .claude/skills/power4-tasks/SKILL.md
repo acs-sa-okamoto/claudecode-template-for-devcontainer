@@ -52,10 +52,10 @@ argument-hint: "[機能名 / 空（docs/spec から自動検出）]"
 
 ## step5: tasks.db への書き込み
 - **beam4 と完全に同一のスキーマ・手順**で書き込む（テーブル名=`{機能名}`）。**beam4-tasks の SKILL.md の step4.7 を読み**（解決順: リポジトリ直下 `.claude/skills/beam4-tasks/SKILL.md` → `~/.claude/skills/beam4-tasks/SKILL.md`）、**その CREATE TABLE / インデックス / トリガー / `_projects` / UPSERT をそのまま適用**する（要件名の箇所を `{機能名}` に置換）。
-  - これにより `power5-implement`（= tdd/direct-implement）・既存のダッシュボード・Notion 同期がそのまま動く（スキーマ互換が必須）。
+  - これにより `power5-implement`（= tdd/direct-implement）・既存のダッシュボードがそのまま動く（スキーマ互換が必須）。
 - **`content` 列は「タスク概要」＝ 1〜3文・200字以内の要約**にする。**TASK-*.md の本文や全文を入れない／空（NULL）にもしない。**
   - TASK-*.md の `## タスク概要` を 1〜3文に圧縮した地の文（Markdown 記法なし）。詳細ルールと良い例／悪い例は beam4-tasks SKILL.md の 4.7.4「書き込みルール」。
-  - **なぜ**: この列はダッシュボード（TaskBridge）の「内容」列と Notion 同期の本文に**そのまま・切り詰めなしで**描画される。全文や空を入れると一覧が読めなくなる。さらに Notion 同期は `content` を分割せずに送るので、全文（2,000字超）の行は**同期自体が失敗する**。
+  - **なぜ**: この列はダッシュボードの「内容」列に**そのまま・切り詰めなしで**描画される。全文や空を入れると一覧が読めなくなる。
 - **スキーマ初期化（CREATE TABLE / インデックス2本 / `updated_at` トリガー）は1つも省略しない。** トリガーが欠けると、そのプロジェクトだけ更新日時が自動追従しなくなる（ダッシュボードで気づきにくい）。
 - `sqlite3` が無ければ DB 書き込みをスキップし、その旨を報告（TASK-*.md と overview で後続は進められる）。
 

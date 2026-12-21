@@ -7,7 +7,6 @@ import { fetchTasks } from "./api/tasks.js"
 import { ApiError } from "./api/client.js"
 import { clear, el } from "./dom.js"
 import { renderList } from "./render/list.js"
-import type { GroupRenderOptions } from "./render/projectGroup.js"
 
 /** アプリ内で参照する主要 DOM 要素の id / data 属性。 */
 export const DOM_IDS = {
@@ -80,14 +79,13 @@ export async function loadAndRenderTasks(
   options: {
     fetchImpl?: typeof fetch
     onError?: (error: ApiError) => void
-    render?: GroupRenderOptions
   } = {},
 ): Promise<LoadResult | null> {
   const fetchImpl = options.fetchImpl ?? fetch
   setLoading(container, true)
   try {
     const groups = await fetchTasks(fetchImpl)
-    renderList(container, groups, options.render ?? {})
+    renderList(container, groups)
     return { groups }
   } catch (error) {
     if (error instanceof ApiError) {

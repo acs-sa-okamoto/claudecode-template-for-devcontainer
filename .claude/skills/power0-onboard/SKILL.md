@@ -103,7 +103,7 @@ argument-hint: "[空（cwd のリポジトリを準備）]"
     | リポジトリ直下の `.devcontainer.json` | `"./.devcontainer/power-base": {}` |
     | `.devcontainer/<名前>/devcontainer.json`（複数構成） | `"../power-base": {}`（使う構成すべてに足す） |
 - **（任意）タスクダッシュボードの配備**: `data/tasks.db` の状況をブラウザで見たい場合。AskUserQuestion で要否を確認（既定＝入れる）。入れる場合:
-  - テンプレートリポジトリ（**`template.conf` の `TEMPLATE_REPO`**。リポジトリ直下の `.claude/skills/template.conf`、無ければこのスキルのベースディレクトリの1つ上にあるもの。`$HOME/.claude` では探さない——Windows の Claude Code から WSL を呼ぶと別ディレクトリを指すため。個人名・組織名を決め打ちしない）の `.beam/dashboard/`（Node 24 + better-sqlite3 の自己完結アプリ。`SOURCE_DB_PATH` 既定 `../../data/tasks.db` を**読取専用**参照。NOTION_* 無しなら **view モード**で Notion 不要）を **対象 repo の `.beam/dashboard/` にコピー**する。
+  - テンプレートリポジトリ（**`template.conf` の `TEMPLATE_REPO`**。リポジトリ直下の `.claude/skills/template.conf`、無ければこのスキルのベースディレクトリの1つ上にあるもの。`$HOME/.claude` では探さない——Windows の Claude Code から WSL を呼ぶと別ディレクトリを指すため。個人名・組織名を決め打ちしない）の `.beam/dashboard/`（Node 24 + better-sqlite3 の自己完結アプリ。`SOURCE_DB_PATH` 既定 `../../data/tasks.db` を**読取専用**参照。設定は要らない）を **対象 repo の `.beam/dashboard/` にコピー**する。
   - **ダッシュボード専用の Node を入れる**: このスキルの `templates/beam-dashboard/` を、手を加えずに `.devcontainer/beam-dashboard/` へコピーし（毎回スキル側の中身で置き換える）、`features` に `"./beam-dashboard": {}` を足す（devcontainer.json の場所による書き方は、上の power-base の表と同じ）:
     ```bash
     # スクリプトは「このスキルの置き場所」から辿る（作業ディレクトリや $HOME を基準にしない）
@@ -171,7 +171,7 @@ argument-hint: "[空（cwd のリポジトリを準備）]"
 - 依存導入 → build → typecheck/lint → 既存テスト実行。失敗は原因を調べ**反復修正**する（古い依存・欠落設定・ネイティブビルド等）。**green を目標**。
 - 起動コマンドで**実際にアプリが立ち上がる**ことを確認する（可能なら）。
 - **（ui-shots を入れた場合）** `ui-shots --check` が「`[ui-shots] 準備完了`」になることを確かめる。足りない物が出たら、その行の指示に従う（多くは再ビルド）。
-- **（ダッシュボードを配備した場合）** `beam-dashboard` で起動確認（動き続けるコマンドなのでバックグラウンドで起動する。未ビルドなら自己ビルド＝数分。`curl -sf http://127.0.0.1:3939/health` が通り、view モードで `http://localhost:3939/` に空一覧が出れば OK）。ビルドに失敗したら `.beam/dashboard/node_modules` と `.beam/dashboard/dist` を消してから `beam-dashboard` をやり直す（専用の Node で入れ直される。`pnpm rebuild` を直接打つとプロジェクトの Node で作り直されてしまうので使わない）。
+- **（ダッシュボードを配備した場合）** `beam-dashboard` で起動確認（動き続けるコマンドなのでバックグラウンドで起動する。未ビルドなら自己ビルド＝数分。`curl -sf http://127.0.0.1:3939/health` が通り、`http://localhost:3939/` に空一覧が出れば OK）。ビルドに失敗したら `.beam/dashboard/node_modules` と `.beam/dashboard/dist` を消してから `beam-dashboard` をやり直す（専用の Node で入れ直される。`pnpm rebuild` を直接打つとプロジェクトの Node で作り直されてしまうので使わない）。
 - どうしても解決できない失敗は**正直に報告**し、人間向けの具体的な手順・原因を残す（握りつぶさない）。
 
 ## step5 (Stage 2): 挙動ベースライン ＝ characterization テスト（半自動・回帰ネット）

@@ -75,7 +75,7 @@ argument-hint: "[要件名] [TASK-ID]"
 - **README.md に動作確認手順・トラブルシューティングを追記**する
 - **要件カバレッジの確認（必須）**: このタスクがカバーする要件・受け入れ基準（TASK ファイルの「要件へのリンク」）が、実施した setup と動作確認で**充足されているか項目単位で確認**する。DIRECT タスクは自動テストになじまないため、**検証手順（実行コマンドと結果）を充足の根拠**として残す。充足できない項目は未達として記録する
 - 完了判定:
-  - ✅ **動作確認OK（かつ担当要件を充足）**: tasks.db を `status='done'`・`update_badge=1` に更新、TASK ファイルに完了マーク
+  - ✅ **動作確認OK（かつ担当要件を充足）**: tasks.db を `status='done'` に更新、TASK ファイルに完了マーク
   - ❌ **未達**: 不足・失敗内容を記録し `in_progress` のまま
 - `<verify_report_template>` で `docs/implements/{要件名}/{TASK-ID}/verify-report.md` に保存
 - phase3 へ
