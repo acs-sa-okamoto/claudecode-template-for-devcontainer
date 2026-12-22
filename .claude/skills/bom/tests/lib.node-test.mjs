@@ -166,6 +166,16 @@ describe("棚卸しの形", () => {
     for (const word of [/reviewed/, /scopeNote/, /重複/, /詳細/, /evidence/, /locations/, /0〜6/]) assert.match(errors, word)
   })
 
+  it("platform 以外は locations か calls のどちらかがあればよい。calls の書き方の誤りを知らせる", () => {
+    const only = (calls) => validateInventory({ ...inventory, items: [{ ...rs256, locations: [], calls }] })
+    assert.deepEqual(only(["src/auth.ts:28 signInWithOAuth"]), [])
+    assert.match(only([]).join("\n"), /locations.*calls/)
+    assert.match(only("src/auth.ts:28 signInWithOAuth").join("\n"), /calls は配列/)
+    for (const bad of ["src/auth.ts:28", "src/auth.ts signInWithOAuth", "src/auth.ts:28 a b"]) {
+      assert.match(only([bad]).join("\n"), /calls の書き方が不正/)
+    }
+  })
+
   it("弱いとされる暗号を見直しの目安として挙げ、notes に理由があるかを添える", () => {
     const md5 = { ...rs256, id: "md5", name: "MD5（キャッシュのキー）", notes: "安全性に頼らない" }
     const sha1 = { ...rs256, id: "sha1", name: "SHA-1" }
@@ -193,6 +203,12 @@ describe("buildCbom（棚卸し → CycloneDX の CBOM）", () => {
   it("場所は evidence.occurrences に行番号つきで入り、場所の無いものには付けない", () => {
     assert.deepEqual(assets[0].evidence, { occurrences: [{ location: "functions/_lib/access-jwt.ts", line: 20 }] })
     assert.ok(!("evidence" in assets[1]))
+  })
+
+  it("calls は evidence.occurrences に、行番号と関数名（symbol）つきで入る", () => {
+    const item = { ...tls, calls: ["src/auth.ts:28 signInWithOAuth"] }
+    const [asset] = buildCbom({ ...inventory, items: [item] }, sbom, options).components
+    assert.deepEqual(asset.evidence, { occurrences: [{ location: "src/auth.ts", line: 28, symbol: "signInWithOAuth" }] })
   })
 
   it("ライブラリの暗号は SBOM の部品を載せて provides でつなぐ。作成者と版は設定から", () => {

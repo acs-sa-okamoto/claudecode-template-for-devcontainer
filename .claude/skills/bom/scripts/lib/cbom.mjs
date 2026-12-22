@@ -4,13 +4,21 @@
 // 暗号は type: "cryptographic-asset" の部品にし、ライブラリが提供するものは
 // SBOM の部品と dependencies[].provides でつなぐ。日時・通し番号は入れない（完全版は呼び出し側で足す）。
 
+import { parseCall } from "./inventory.mjs"
+
 const prop = (name, value) => (value ? [{ name: `cbom:${name}`, value }] : [])
 
 function occurrences(item) {
-  return item.locations.map((loc) => {
+  const locations = item.locations.map((loc) => {
     const [location, line] = loc.split(":")
     return line ? { location, line: Number(line) } : { location }
   })
+  // ライブラリの中で動く暗号は、呼び出しの行と関数名（symbol）を載せる
+  const calls = (item.calls ?? []).map((call) => {
+    const { file, line, name } = parseCall(call)
+    return { location: file, line, symbol: name }
+  })
+  return [...locations, ...calls]
 }
 
 function cryptoProperties(item) {
@@ -43,12 +51,16 @@ const nameOf = (c) => (c.group ? `${c.group}/${c.name}` : c.name)
  */
 export function buildCbom(inventory, sbom, { author, specVersion }) {
   const subject = sbom.metadata?.component
+  const evidenceOf = (item) => {
+    const list = occurrences(item)
+    return list.length > 0 ? { evidence: { occurrences: list } } : {}
+  }
   const assets = inventory.items.map((item) => ({
     type: "cryptographic-asset",
     "bom-ref": cryptoRef(item),
     name: item.name,
     cryptoProperties: cryptoProperties(item),
-    ...(item.locations.length > 0 ? { evidence: { occurrences: occurrences(item) } } : {}),
+    ...evidenceOf(item),
     properties: [
       ...prop("scope", item.scope),
       ...prop("purpose", item.purpose),

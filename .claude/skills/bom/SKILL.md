@@ -94,6 +94,7 @@ mkdir -p scripts/bom && cp -r "$B/scripts/." scripts/bom/
 3. `node scripts/bom/bom.mjs scan` で、コードの中の手がかりを一覧にする。
 4. inventory-guide の「1. 何を探すか」の表を上から探し、項目を書く。
    - ⚠️ の行は**すべて**どれかの項目の `locations` で覆う。拾いすぎ（暗号でない行）なら、その旨を報告に書く（スキルの detect.mjs の直しの材料）。項目にしないなら、`scan.exclude` で外すか、そのままにして理由を書く。
+   - 認証の SDK のように、暗号がライブラリの中で動く呼び出しは scan に出ない。認証・決済の区画のコードを読んで探し、`calls` に `"path:line 関数名"` で書く（`locations` に書くと「場所のずれ」になる）。
    - 手がかりが数十か所を超える大きなリポジトリでは、区分ごと（本番・ビルドとテスト・platform）にサブエージェント（Task）へ任せてよい。渡すもの: inventory-guide.md の全文・scan の結果・担当の区分・「secret の値を書かない」「確かめられないものは 🟡 にし、notes に未確認のことを書く」。戻った項目はメインでまとめ、id の重複を直す。
    - 地図帳（`docs/code-atlas/`）があれば材料にする（認証・外部への依存の区画）。無くても進める。
 5. 外部サービスの項目（platform）は、運用の文書・環境変数の一覧に根拠が無ければ、利用者に確かめるか 🟡 にする。推測で 🔵 にしない。
@@ -137,7 +138,8 @@ mkdir -p scripts/bom && cp -r "$B/scripts/." scripts/bom/
 1. `node scripts/bom/bom.mjs check` を実行して、結果の表を読む。
 2. 直す:
    - **棚卸しに無い暗号の使用** → 新しい項目を足すか、既存の項目の `locations` に足す（inventory-guide）。
-   - **棚卸しの場所のずれ** → 行番号を直す（コードが動いただけなら）。使うのをやめたなら、項目を消す。
+   - **棚卸しの場所のずれ** → `locations`・`calls` の行番号を直す（コードが動いただけなら）。使うのをやめたなら、項目を消す。
+   - `check` が知らせないもの: 変更で認証・決済・暗号化のライブラリの呼び出しが増えたら、`calls` に足す。
    - **SBOM に無いライブラリ** → `library` の名前を直す。依存を外したなら項目を見直す。
    - 棚卸しを直したら `reviewed` を今日の日付にする。
 3. `node scripts/bom/bom.mjs generate` → もう一度 `check` で 5 行すべてが ✅。

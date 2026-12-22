@@ -8,6 +8,8 @@
 // 確かめた言語: JavaScript・TypeScript（2026-12 に実在のリポジトリで試した）。
 // ほかの言語の規則は未検証（🟡）。初めて使うリポジトリで、拾いすぎ・拾い漏れを確かめて直す。
 
+import { parseCall } from "./inventory.mjs"
+
 /** どの言語でも拾う、暗号の名前の文字列（引用符で囲まれたもの） */
 const NAME_LITERAL =
   /["'`]((RS|PS|ES|HS)(256|384|512)|EdDSA|Ed25519|Ed448|X25519|X448|SHA-?(1|224|256|384|512)|SHA3-(256|384|512)|sha(1|224|256|384|512)|md5|AES(-\d+)?-(GCM|CBC|CTR|ECB|KW)|aes-\d+-(gcm|cbc|ctr|ecb)|ChaCha20(-Poly1305)?|RSA-OAEP|RSA-PSS|RSASSA-PKCS1-v1_5|ECDSA|ECDH|HMAC(-?SHA-?\d+)?|PBKDF2(WithHmacSHA\d+)?|HKDF|bcrypt|argon2(id|i|d)?|scrypt|ML-KEM(-\d+)?|ML-DSA(-\d+)?|SLH-DSA[\w-]*)["'`]/i
@@ -170,6 +172,12 @@ export function uncovered(candidates, inventory) {
   return candidates.filter((c) => !locations.some((loc) => covers(loc, c)))
 }
 
+/** その行に関数名が在るか（getUser で getUserById に当たらないよう、名前の切れ目まで見る） */
+function hasName(code, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(code)
+}
+
 /**
  * 棚卸しの場所のうち、今のコードと合わないもの。
  * - ファイルが無い
@@ -177,6 +185,7 @@ export function uncovered(candidates, inventory) {
  * - "path" のファイルに暗号の手がかりが 1 つも無い
  * 手がかりを探していないファイル（コードでないもの〔lockfile・ワークフロー・設定〕と、設定で探す対象から外した場所）は、
  * 在ることだけを見る。
+ * calls（暗号がライブラリの中で動く呼び出し）は、その行に手がかりが無いのが普通なので、書いた関数名がその行に在るかを見る。
  * @param {(path: string) => string | undefined} readFile
  * @param {(path: string) => boolean} isScanned 手がかりを探したファイルか
  */
@@ -202,6 +211,18 @@ export function staleLocations(inventory, readFile, candidates, isScanned = isCo
         stale.push({ item: item.id, location, reason: "その行が無い" })
       } else if (!candidates.some((c) => c.file === file && c.line === n)) {
         stale.push({ item: item.id, location, reason: "その行に暗号の手がかりが無い（行がずれた？）" })
+      }
+    }
+    for (const call of item.calls ?? []) {
+      const { file, line, name } = parseCall(call)
+      const text = readFile(file)
+      const code = text?.split("\n")[line - 1]
+      if (text === undefined) {
+        stale.push({ item: item.id, location: call, reason: "ファイルが無い" })
+      } else if (code === undefined) {
+        stale.push({ item: item.id, location: call, reason: "その行が無い" })
+      } else if (!hasName(code, name)) {
+        stale.push({ item: item.id, location: call, reason: "その行に書いた関数名が無い（行がずれた？）" })
       }
     }
   }

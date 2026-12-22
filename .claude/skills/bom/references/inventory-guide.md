@@ -52,8 +52,9 @@ bom スキルの init・update で読む。棚卸しは **CBOM の正本**で、
 | `purpose` | 何のために使うか。失敗したら何が起きるかも書けるなら書く |
 | `provider` | 誰が実装・管理しているか（自分たちのコード／ライブラリ名／外部サービス名） |
 | `library` | ライブラリが提供する暗号なら、SBOM の部品の名前（scope 付きなら `@scope/name`）。`check` が SBOM に在るかを確かめる |
-| `locations` | `"path:line"`（その行）か `"path"`（ファイル全体）。**scan の ⚠️ の行をすべて、どれかの項目で覆う**。手がかりが多いファイル（テストの部品・暗号の台本）は `"path"` でまとめてよい。platform は空でよい |
-| `evidence` | コードの外の根拠（`docs/operations.md:62` のような文書の行）。platform では必須 |
+| `locations` | `"path:line"`（その行）か `"path"`（ファイル全体）。**scan の ⚠️ の行をすべて、どれかの項目で覆う**。手がかりが多いファイル（テストの部品・暗号の台本）は `"path"` でまとめてよい。platform は空でよい。`calls` を書いた項目も空でよい |
+| `calls` | 任意。**暗号がライブラリの中で動く呼び出し**（例: Supabase の `signInWithOAuth`・`getUser`）を `"path:line 関数名"` で書く（例: `"src/auth/login.ts:28 signInWithOAuth"`）。scan の ⚠️ に出ない行だけに使い、⚠️ の行は `locations` に書く。`check` は、その行に関数名が在るかを確かめる |
+| `evidence` | コードの外の根拠（`docs/operations.md:62` のような文書の行）。platform では必須。行のずれは確かめないので、コードの行は書かない（`locations` か `calls` に書く） |
 | `confidence` | 🔵 コードか文書で確かめた／🟡 妥当な推測（外部サービスの既定など）／🔴 推測。🟡・🔴 は `notes` に何が未確認かを書く |
 | `oid` | 分かるものだけ（下の表）。推測で書かない |
 | `algorithm` | `primitive`（signature・hash・mac・block-cipher・ae・pke・kdf・key-agree・kem・drbg など）、`cryptoFunctions`（sign・verify・digest・encrypt・decrypt・keygen・keyderive・generate・tag など）、`parameterSetIdentifier`（方式の詳しい名前）、`nistQuantumSecurityLevel` |
@@ -64,6 +65,8 @@ bom スキルの init・update で読む。棚卸しは **CBOM の正本**で、
 | `notes` | 期限・保管場所・入れ替えの手順の場所・未確認のこと。弱いとされる暗号を使う理由 |
 
 **secret の値は絶対に書かない。** 名前（環境変数の名前・シークレットの名前）と置き場所（GitHub の Secrets・クラウドのシークレットの管理）だけを書く。
+
+**ライブラリの中で動く暗号の見落としに注意。** 認証の SDK（Supabase・Firebase・Auth0 など）の呼び出しは、名前に暗号の手がかりが無く、`scan` に出ない。`calls` に書いた行のずれは `check` が知らせるが、**同じ関数を別の場所で新しく呼び始めても知らせない**。認証・決済・暗号化のライブラリを使うコードを変えたら、呼び出しを検索して `calls` を見直す。
 
 ## 3. 量子計算機に対する強さ（nistQuantumSecurityLevel）
 
