@@ -146,6 +146,29 @@ describe("対象のファイルと、棚卸しとの突き合わせ", () => {
     )
   })
 
+  it("calls は、その行に書いた関数名が在るかを見る（暗号の手がかりは要らない・似た名前には当たらない）", () => {
+    const code = ["const a = 1", "await supabase.auth.getUser()", "await admin.getUserById(id)"].join("\n")
+    const readCode = (p) => (p === "src/auth.ts" ? code : undefined)
+    const withCalls = (calls) => ({ items: [{ id: "a", locations: [], calls }] })
+    const good = ["src/auth.ts:2 getUser", "src/auth.ts:2 auth.getUser"]
+    assert.deepEqual(staleLocations(withCalls(good), readCode, []), [])
+    const bad = ["src/gone.ts:1 getUser", "src/auth.ts:9 getUser", "src/auth.ts:1 getUser", "src/auth.ts:3 getUser"]
+    assert.deepEqual(
+      staleLocations(withCalls(bad), readCode, []).map((s) => [s.location, s.reason]),
+      [
+        ["src/gone.ts:1 getUser", "ファイルが無い"],
+        ["src/auth.ts:9 getUser", "その行が無い"],
+        ["src/auth.ts:1 getUser", "その行に書いた関数名が無い（行がずれた？）"],
+        ["src/auth.ts:3 getUser", "その行に書いた関数名が無い（行がずれた？）"],
+      ],
+    )
+  })
+
+  it("calls は手がかりの行を覆わない（手がかりのある行は locations に書く）", () => {
+    const inv = { items: [{ id: "a", locations: [], calls: ["src/x.ts:6 createHash"] }] }
+    assert.equal(uncovered(found, inv).length, found.length)
+  })
+
   it("手がかりを探す対象から外したファイルは、在ることだけを見る", () => {
     assert.deepEqual(staleLocations(inventory(["src/x.ts:9"]), read, [], (f) => f !== "src/x.ts"), [])
   })

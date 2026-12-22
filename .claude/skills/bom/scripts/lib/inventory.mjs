@@ -38,7 +38,15 @@ export const CONFIDENCES = ["🔵", "🟡", "🔴"]
 
 const ID = /^[a-z0-9][a-z0-9-]*$/
 const LOCATION = /^[^:\s]+(:\d+)?$/
+/** "path:line 関数名"（暗号がライブラリの中で動く呼び出し） */
+const CALL = /^([^:\s]+):(\d+) (\S+)$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** calls の 1 件を分ける（書き方が違えば undefined） */
+export function parseCall(call) {
+  const m = CALL.exec(call)
+  return m ? { file: m[1], line: Number(m[2]), name: m[3] } : undefined
+}
 
 /** 形の誤りを文で返す（空なら正しい） */
 export function validateInventory(inv) {
@@ -66,8 +74,13 @@ export function validateInventory(inv) {
     for (const loc of item.locations ?? []) {
       if (!LOCATION.test(loc)) errors.push(`${at}: 場所の書き方が不正: ${loc}`)
     }
-    if (item.scope !== "platform" && (item.locations ?? []).length === 0) {
-      errors.push(`${at}: platform 以外は locations（コードの場所）が要る`)
+    if (item.calls !== undefined && !Array.isArray(item.calls)) errors.push(`${at}: calls は配列`)
+    const calls = Array.isArray(item.calls) ? item.calls : []
+    for (const call of calls) {
+      if (!parseCall(call)) errors.push(`${at}: calls の書き方が不正（"path:line 関数名"）: ${call}`)
+    }
+    if (item.scope !== "platform" && (item.locations ?? []).length === 0 && calls.length === 0) {
+      errors.push(`${at}: platform 以外は locations（コードの場所）か calls（ライブラリの呼び出し）が要る`)
     }
     if (item.scope === "platform" && (item.evidence ?? []).length === 0) {
       errors.push(`${at}: platform は evidence（根拠）が要る`)
