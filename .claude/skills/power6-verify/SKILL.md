@@ -134,6 +134,17 @@ $TRUNK
 
 手順（work ブランチ `feature/{機能名}` は全履歴付きでローカルに残し、別に**クリーン PR ブランチ**を作る）:
 ```bash
+B='<このスキルのベースディレクトリ>'   # Claude Code が「Base directory for this skill」で示す値をそのまま入れる
+B="$(printf '%s' "$B" | tr '\134' '/')"                    # \ を / に揃える（\134 はバックスラッシュ）
+if command -v wslpath >/dev/null 2>&1; then                # WSL の bash のときだけ変換する
+  case "$B" in
+    //wsl.localhost/*/*|//wsl[$]/*/*) B="/${B#//*/*/}" ;;   # \\wsl.localhost\<distro>\x → /x
+    [A-Za-z]:/*) B="$(wslpath -u "$B")" ;;                  # C:\x → /mnt/c/x
+  esac
+fi
+# 秘密の検査の台本を、ブランチを移る前に写しておく（本家のブランチには .claude/ が無く、移ると台本ごと消えるため）
+CHK="$(mktemp)"; cp "$B/../beam-sync/scripts/check-secrets.sh" "$CHK" || echo "NO_CHECK_SCRIPT: 検査の台本がありません"
+
 git fetch upstream
 # 本家（upstream）の既定ブランチを解決する（origin と異なる場合があるため決め打ちしない）
 git remote set-head upstream -a >/dev/null 2>&1 || true
@@ -147,13 +158,32 @@ git diff "upstream/$UP..feature/{機能名}" -- . \
   ':(exclude)docs/spec/{機能名}' ':(exclude)docs/tasks/{機能名}' \
   ':(exclude)docs/implements' ':(exclude)docs/revisions' \
   ':(exclude)docs/code-atlas' ':(exclude)docs/code-map.md' \
-  ':(exclude)docs/reviews' ':(exclude)docs/ui' ':(exclude)data/tasks.db' \
+  ':(exclude)docs/reviews' ':(exclude)docs/ui' ':(exclude)data/tasks.db' ':(exclude).beam-sync-allow' \
   | git apply --index
-# ★コミット前に必ず `git diff --cached` を確認し、機能コードだけであることを検証する
+
+# ★秘密の確認（P0）。upstream モードは beam-sync を通らないので、外へ出る前に確かめる場所はここだけ
+if [ -s "$CHK" ] && bash "$CHK"; then
+  echo "SECRET_CHECK_PASSED: git diff --cached を確かめてから、下のブロックへ進む"
+else
+  echo "STOPPED: 秘密の確認を通っていないので、コミットも push もしていません"
+fi
+rm -f "$CHK"
+```
+
+`SECRET_CHECK_PASSED` が出て、かつ **`git diff --cached` を確認して機能コードだけである**ことを検証できたときだけ、続ける:
+
+```bash
 git commit -m "<機能の説明>"
 git push -u origin "pr/{機能名}"
-gh pr create --base "$UP" --head "pr/{機能名}"   # fork からは既定で upstream 宛
+gh pr create --base "$UP" --head "pr/{機能名}"   # fork からは既定で upstream 宛（$UP は上のブロックで解決した既定ブランチ）
 ```
+
+**`STOPPED` が出たら、コミットも push もせずに止まり**、場所と種類だけを示して人に聞く（AskUserQuestion。値は書かない。AI が「仮の値だろう」と判断して通さない）。**本家が公開リポジトリなら、push した時点で漏れたものとして扱うことになる**ので、own モードより慎重に見る。
+
+- **秘密である**: 本家用のブランチを捨てて（`git switch --discard-changes "feature/{機能名}"` → `git branch -D "pr/{機能名}"`。中身は feature から作り直せる）、feature の側で値を環境変数などへ移してコミットし、6-3 を最初からやり直す。feature の履歴には値が残るので、**feature ブランチはそのまま push しない**。すでにどこかへ push 済みなら、その鍵を無効にして作り直すよう伝える。
+- **秘密ではない**: 表示された指紋を、リポジトリ直下の `.beam-sync-allow` に `<指紋>  # 場所 種類 理由` の形で足し、`.git/info/exclude` にも `.beam-sync-allow` を足す（本家の PR に混ぜない）。そのうえで `bash "<beam-sync のベースディレクトリ>/scripts/check-secrets.sh"` をもう一度通す。リポジトリ同梱の台本は feature ブランチにしか無いので、`git show "$(git rev-parse "feature/{機能名}"):.claude/skills/beam-sync/scripts/check-secrets.sh" | bash` で動かしてもよい（コミットの ID で指す。ブランチ名のままだと Windows の Git Bash で失敗する）。
+- **`NO_CHECK_SCRIPT`**（検査の台本が無い）: `/skills-update` で同梱スキルを更新してから、本家用のブランチを捨てて 6-3 をやり直す。検査を飛ばして進めない。
+
 - process 生成物（要件・設計・タスク・地図帳・実装の索引・conformance/review レポート）は PR に含めず、必要なら **PR 本文に要約・リンク**として添える。
 
 ### 6-4. PR 差分に最終レビュー（＝指定の「再レビュー」）

@@ -54,6 +54,8 @@ bash "$B/scripts/refresh-skills-from-template.sh"          # 引数に --check �
 
 スクリプトの出力をそのまま貼らず、**何が変わったか**を要約する:
 
+- **取り込んだ版**（コミット・日付・件名）と**前回の版**、「版の比較」の URL（出ていれば）を最初に書く。
+- **「▶ 実行されるもの」に挙がったファイル**は省略せずに挙げる（手元や CI で動くので、人が先に見る所）。見方は `git diff -- .claude docs/rule`、戻し方は `git restore -- <パス>`。
 - **新規に入ったスキル**（`＋`）と**更新されたファイル**（`↻`）と**廃止で消したファイル**（`🗑`）を分けて挙げる。件数が多いときはスキル単位にまとめる。
 - ⚠️ で報告された「テンプレに無いファイル」があれば、**このリポジトリ独自のものか、廃止済みで消し忘れているか**を1行添える（判断できなければ、そのまま人間に委ねる）。
 - 更新が無ければ「最新でした」と一言で終える。
@@ -70,7 +72,7 @@ bash "$B/scripts/refresh-skills-from-template.sh"          # 引数に --check �
 
 ## step3: コミット（git 管理下のみ）
 
-更新があった場合、**コミットするかを AskUserQuestion で確認**する。既定の推奨は **`chore: sync skills from template` の単独コミット**:
+更新があった場合、**コミットするかを AskUserQuestion で確認**する。既定の推奨は **`chore: sync skills from template` の単独コミット**（取り込んだ版の記録 `.claude/template-version` も含め、本文に版を書く）:
 
 - **機能の差分に混ぜない。** own リポジトリでは `.claude/` が PR に載るため、スキル更新が機能レビューのノイズになる。
 - **いまトランク上にいる場合は注意を添える**（このプロジェクトはトランクベースで、変更は PR 経由が原則）。作業ブランチ上なら、そのブランチに単独コミットしてよい。
@@ -90,4 +92,4 @@ bash "$B/scripts/refresh-skills-from-template.sh"          # 引数に --check �
 
 | スクリプト | 内容 |
 |---|---|
-| `scripts/refresh-skills-from-template.sh` | テンプレートを取得し、`.claude/skills` ＋ `.claude/skills-catalog` ＋ `docs/rule/ai-security-guardrails.md` のうち**差分があるものだけ**を上書きする。消すのは、テンプレの `RETIRED.txt` に載ったファイルだけ（`git rm`）。取得失敗は fail-open（exit 2）。`--check` で差分報告のみ。取得元は `template.conf` の `TEMPLATE_REPO`（一時的な上書きは環境変数 `TEMPLATE_REPO` / `TEMPLATE_REPO_PATH`）。**`power` の step1-0 と `power0-onboard` も同じスクリプトを呼ぶ**（実装は1本に集約している）。 |
+| `scripts/refresh-skills-from-template.sh` | テンプレートを取得し、`.claude/skills` ＋ `.claude/skills-catalog` ＋ `docs/rule/ai-security-guardrails.md` のうち**差分があるものだけ**を上書きする。消すのは、テンプレの `RETIRED.txt` に載ったファイルだけ（`git rm`）。取り込んだ版・変わったファイル（行数つき）・そのうち実行されるものを表示し、版を `.claude/template-version` に書く（表示と記録だけに使い、上書きの判定には使わない）。取得失敗は fail-open（exit 2）。`--check` で差分報告のみ。取得元は `template.conf` の `TEMPLATE_REPO`（一時的な上書きは環境変数 `TEMPLATE_REPO` / `TEMPLATE_REPO_PATH`）。**`power` の step1-0 と `power0-onboard` も同じスクリプトを呼ぶ**（実装は1本に集約している）。 |
