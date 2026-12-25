@@ -81,6 +81,7 @@ argument-hint: "[空（cwd のリポジトリを準備）]"
   # スキル一式: repo に無いときだけ入れる（取得できなくても止めない。終了コード 1 は「入れた」で、エラーではない）
   [ -d .claude/skills ] || bash "$B/../skills-update/scripts/refresh-skills-from-template.sh"
   ```
+  - **スキル一式を入れたときは、何が入ったかをユーザーに見せる**（止めはしない）: 取り込んだ版（コミット・日付・件名）と「▶ 実行されるもの」の一覧。版は `.claude/template-version` に残るので、スキル一式と一緒にコミットする。
   - **土台で入るもの**（どのリポジトリでも同じ。詳しくは `templates/power-base/install.sh` の冒頭）:
 
     | 入るもの | 入れ方 |

@@ -54,7 +54,7 @@ ui-design …… 画面の設計（beam3・power3）と実装後の磨き上げ�
 | **beam3-design** | 技術設計（未解決事項の確定・prep.md 同期） | `design/`（architecture / dataflow / interfaces / database-schema / api-endpoints / design-interview） | service-boundary・beam-sync |
 | **beam4-tasks** | タスク分解・SP 見積・**要件カバレッジゲート** | `TASK-*.md`・`overview.md`・`data/tasks.db`（スキーマの正） | estimate-storypoint・beam-sync |
 | **beam5-implement** | 実装ディスパッチャ（フェーズ単位サブエージェント）。実データ検証・**要件適合ゲート**・drift 警告（→/revise） | `src/`・`code-map.md`・`conformance-report.md` | tdd/direct-implement・beam-sync |
-| **beam-sync** | Git 連携（トランクベース。フェーズブランチ＋スタックド PR→トランク。秘密ガード・冪等） | ブランチ・PR | beam1〜5・revise から呼ばれる |
+| **beam-sync** | Git 連携（トランクベース。フェーズブランチ＋スタックド PR→トランク。push 前の秘密の確認・冪等） | ブランチ・PR | beam1〜5・revise から呼ばれる |
 
 ## power ファミリー（既存改修・9スキル）
 

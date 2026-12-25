@@ -64,7 +64,7 @@ $TRUNK
 
 # 設計原則（重要）
 
-- **秘密情報を絶対にコミットしない（P0）**: `.env` 等は `.gitignore` で除外し、コミット直前にステージ内容を再チェックする。
+- **秘密情報を絶対にコミットしない（P0）**: `.env` 等は `.gitignore` で除外し、コミットと push の前に `scripts/check-secrets.sh` で、これから push されるもの全部のファイル名と中身を確かめる。疑わしければ止めて人に聞く（step4）。
 - **冪等**: 差分が無ければコミットしない／フェーズ PR が既にあれば作らない（ブランチは積み増しで更新）。
 - **非破壊**: トランクへ直接コミットしない。**自前で force push しない**（cascade rebase 後の追従は `gh stack sync` に任せる。内部で `--force-with-lease` 付きの push を行う公式手順）。
 - **呼び出し元を止めない**: git リポジトリでない／`gh` 未認証／git identity 未設定なら、**手順を案内して中断**する（呼び出し元フェーズは続行可能）。
@@ -239,29 +239,57 @@ fi
 - **`git checkout -b` は未コミットの変更を引き連れる**ので、呼び出し元が生成したファイルは失われない。切替が競合で失敗した場合は、その旨を報告して中断する（勝手に stash・破棄をしない）。
 - 既に前フェーズのブランチ上にいる通常ケースでは、**現在地からそのまま分岐**する（`$BASE_REF` を指定するとリモートとのズレで競合しうるため）。
 
-## step4: コミットと push（秘密ガード付き・冪等）
+## step4: 秘密の確認 → コミット → push（冪等）
+
+**push の前に、これから push されるもの全部（ステージ済みの変更と、まだリモートに無いコミット）を、ファイル名と中身の両方で確かめる（P0）。** 疑わしいものがあれば、コミットも push もせずに止まって人に聞く。
 
 ```bash
-git add -A   # .gitignore で .env / data/*.db / node_modules / dist / logs 等は自動除外
-
-# 秘密の最終ガード（P0）: .env 系がステージされていたら取り消す（.env.example は残す）
-leaked="$(git diff --cached --name-only | grep -E '(^|/)\.env(\..+)?$' | grep -vE '(^|/)\.env\.example$' || true)"
-if [ -n "$leaked" ]; then git reset -- $leaked; echo "WARNING: 秘密ファイルを除外（P0）: $leaked"; fi
-
-if git diff --cached --quiet; then
-  echo "NO_CHANGES: このフェーズの差分なし（コミットはスキップ）"
-else
-  git commit -m "<COMMIT_MSG>" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
+# スクリプトは「このスキルの置き場所」から辿る（作業ディレクトリや $HOME を基準にしない）
+B='<このスキルのベースディレクトリ>'   # Claude Code が「Base directory for this skill」で示す値をそのまま入れる
+B="$(printf '%s' "$B" | tr '\134' '/')"                    # \ を / に揃える（\134 はバックスラッシュ）
+if command -v wslpath >/dev/null 2>&1; then                # WSL の bash のときだけ変換する
+  case "$B" in
+    //wsl.localhost/*/*|//wsl[$]/*/*) B="/${B#//*/*/}" ;;   # \\wsl.localhost\<distro>\x → /x
+    [A-Za-z]:/*) B="$(wslpath -u "$B")" ;;                  # C:\x → /mnt/c/x
+  esac
 fi
 
-# push。リモートが cascade rebase で進んでいると拒否されるため、公式コマンドで追従して委ねる。
-if ! git push -u origin "$BR" 2>/dev/null; then
-  echo "PUSH_REJECTED: リモートが進んでいます。gh stack sync で追従します"
-  gh stack sync || echo "STACK_SYNC_FAILED: 手動で 'gh stack sync' を実行してください"
+git add -A   # .gitignore で .env / data/*.db / node_modules / dist / logs 等は自動除外
+
+if ! bash "$B/scripts/check-secrets.sh"; then
+  echo "STOPPED: 秘密の確認を通っていないので、コミットも push もしていません"
+else
+  if git diff --cached --quiet; then
+    echo "NO_CHANGES: このフェーズの差分なし（コミットはスキップ）"
+  else
+    git commit -m "<COMMIT_MSG>" -m "Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>"
+  fi
+
+  # push。リモートが cascade rebase で進んでいると拒否されるため、公式コマンドで追従して委ねる。
+  if ! git push -u origin "$BR" 2>/dev/null; then
+    echo "PUSH_REJECTED: リモートが進んでいます。gh stack sync で追従します"
+    gh stack sync || echo "STACK_SYNC_FAILED: 手動で 'gh stack sync' を実行してください"
+  fi
 fi
 ```
 
+### 秘密の確認で止まったとき（`SECRET_CHECK_STOP`・`SECRET_CHECK_FAILED`）
+
+**step5 へ進まない。** AskUserQuestion で、場所と種類を示して 1 件ずつ（多ければファイルごとに）人に聞く。**AI が「仮の値だろう」と判断して通さない。値そのものは、質問・報告・ログに書かない**（P0-LOG-1）。
+
+| 人の答え | すること |
+|---|---|
+| **秘密である**（まだコミットしていない） | `git restore --staged -- <パス>` で外し、値は `.env` か Secret Manager へ移す（`P0-SEC-3`）。文書には項目名だけを残す。ファイルごと秘密なら `.gitignore` に足す |
+| **秘密である**（コミット済みで、まだ push していない） | 後から消すコミットを足しても**履歴ごと push される**ので直らない。未 push のコミットを作り直す必要がある。履歴の書き換えになるので、対象のコミットを示し、**人の承認を得てから**行う |
+| **秘密であり、すでに push 済みかもしれない** | その鍵・パスワードを**無効にして作り直す**よう伝える（消すだけでは足りない）。作り直しは人が行う |
+| **秘密ではない**（例の値・公開鍵の証明書など） | 表示された指紋を、リポジトリ直下の `.beam-sync-allow` に `<指紋>  # 場所 種類 理由` の形で足す。この一覧はコミットするので、PR で人が見られる |
+
+- 直したら、**step4 を最初からやり直す**（`git add -A` と確認をもう一度通す）。
+- `SECRET_CHECK_FAILED`（確かめられなかった）も止める。`2>/dev/null` や `|| true` で飛ばさない。原因を直すか、人に聞く。
+- **限界**: 拾えるのは決まった形（鍵ファイルの名前・トークンの形・「項目名と値」の組）だけで、通ったことは秘密が無いことの証明ではない。PR の差分は人が見る。
+
 - 差分が無ければコミットを作らない（**冪等**）。ブランチと PR が既にあれば step5 で body だけ最新化される。
+- **秘密の確認を通らないまま push しない。** この節のブロックを分けて実行するときも、`check-secrets.sh` が終了コード 0 で終わったことを見てから push する。
 - **`git push` が失敗しても自前で `--force` しない。** `gh stack sync` が fetch → rebase → `--force-with-lease` 付き push をまとめて行う公式手順なので、それに委ねる。
 
 ## step5: Pull Request の作成/更新（冪等。説明 body を自動生成）
@@ -399,6 +427,7 @@ fi
 
 - フェーズブランチ `{phase}-{要件名}`: 作成/更新したか、**base（前フェーズ／`$TRUNK`）**、コミットしたか（メッセージ）／差分なしでスキップしたか、push 結果
 - PR: 新規作成（**URL**）／既存（更新）／対象なし
+- 秘密の確認: 通った／止まった（場所と種類だけ。値は書かない）。`.beam-sync-allow` に足したものがあれば、その場所と理由
 - **スタックの状態**: `gh stack link` で登録した段数（と `gh stack view --short` の出力）。1本のみで `STACK_SKIP` になった場合はその旨
 - **マージの方針（そのまま案内する）**:
 
@@ -447,10 +476,17 @@ git push -u origin release/1.2
 
 ## セキュリティ（P0）
 
-- `.env`・APIキー・トークン等の**シークレットを絶対にコミットしない**（step2 の `.gitignore` ＋ step4 の最終ガードの二重防御）。
+- `.env`・APIキー・トークン等の**シークレットを絶対にコミットしない**（step2 の `.gitignore` ＋ step4 の `scripts/check-secrets.sh` の二重防御）。
 - 認証情報・トークンを**ログ／PR 本文／コミットメッセージに出力しない**。
 - トランクへの直接コミット・履歴改変はしない（PR 経由でのみトランクに反映）。フェーズブランチへの自前 force push もしない（追従は `gh stack sync` に委ねる）。
 
 > **注記**: 本スキルは beam1〜beam5、および power1-4 / power5-phaseN / power6 の完了時に呼ばれることを想定（power は **own モードのみ**。upstream は power6 6-3 の単一クリーン PR）。単独でも `beam-sync {要件名} {phase}` で実行可能。**常設の `develop` は持たない**（トランクベース）。各フェーズは前フェーズのブランチ上で直接作業し、その PR を **GitHub ネイティブの Stacked Pull Requests**（`gh stack link`）として `beam1 → beam2 → beam3 → beam4 → beam5-phase1 → …` の順に積み、`gh stack merge` で**アトミックに**トランクへ取り込む（**マージコミットで取り込む**＝フェーズ履歴を残すためスカッシュしない。ただし merge queue 環境ではマージ方法をキューが決めるため、この既定は保証されない）。ファイルのコピーを行わないため全コミットが本物の祖先関係を持ち、「マージしたのにトランクへ届かない PR」も「レビュー修正が次フェーズで巻き戻る」事故も原理的に発生しない。
 >
 > **preview 機能への依存**: Stacked Pull Requests は 2026-07-30 時点で public preview であり仕様変更の可能性がある。`gh stack` が使えない場合は step1 で**中断**する（手動スタック運用へはフォールバックしない）。
+
+## スクリプト
+
+| スクリプト | 内容 |
+|---|---|
+| `scripts/check-secrets.sh` | これから push されるもの（ステージ＋リモートに無いコミット）に、秘密らしいファイル名・値が無いかを確かめる。値は表示しない。終了コード: `0`=見つからない ／ `1`=疑わしい（止めて人に聞く）／ `2`=確かめられない（止める） |
+| `tests/check-secrets.test.sh` | 上のテスト（使い捨てのリポジトリで動く）。検査の形を足したら、「止める」と「通す」の両方を足す |

@@ -30,6 +30,7 @@ cdxgen の失敗などで**確かめられなかったとき**は、警告では
 | `node scripts/bom/bom.mjs check` | 作り直したものとコミットされたものを比べて知らせる（ファイルは書かない） |
 | `node scripts/bom/bom.mjs scan` | コードの中の暗号の使用の手がかりを一覧にする（✅ 棚卸しにある／⚠️ 無い） |
 | `node scripts/bom/bom.mjs diff <git の版>` | その版から今までの依存と暗号の変化を要約する（PR の説明・レビュー） |
+| `node scripts/bom/bom.mjs diff <前> <後>` | 2 つの版を比べる。作業中のファイルは読まない（他人の PR を、チェックアウトせずに見る） |
 
 ## 棚卸しの書き方（`crypto-inventory.json`）
 
