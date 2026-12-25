@@ -15,6 +15,10 @@
 #   それ以外でテンプレに無いファイルは ⚠️ で報告するだけ。repo 独自のスキルを消さないため。
 #   （写し先にだけあるファイルが「独自に足したもの」か「廃止したもの」かは、一覧が無いと区別できない）
 #
+# 見せて残す: 上書きは止めないが、「どの版が入ったか」「何が変わったか」を必ず表示し、取り込んだ版を
+#   .claude/template-version に書く（コミットするので、いつ・どの版が入ったかを Git の履歴で追える）。
+#   この記録は**表示のためだけ**に使い、上書きするかどうかの判定には使わない（上の方針のとおり）。
+#
 # 使い方（対象 repo のルートで実行）:
 #   bash .claude/skills/skills-update/scripts/refresh-skills-from-template.sh
 #   bash .../refresh-skills-from-template.sh --check   上書きせず差分だけ報告
@@ -66,6 +70,9 @@ TARGETS=(
   "docs/rule/ai-security-guardrails.md"
 )
 
+# 取り込んだ版の記録（人と次回の表示のため。上書きの判定には使わない）
+VERSION_FILE=".claude/template-version"
+
 # ── テンプレートの取得 ────────────────────────────
 SRC=""
 if [ -n "${TEMPLATE_REPO_PATH:-}" ]; then
@@ -109,6 +116,28 @@ fi
 
 echo "対象repo: $ROOT"
 [ "$CHECK_ONLY" -eq 1 ] && echo "モード  : --check（上書きしません）"
+
+# ── 版の表示（取り込む版と、前に取り込んだ版） ─────────────────
+# ローカル指定（TEMPLATE_REPO_PATH）が Git の根でないときは、版が分からないので「不明」にする
+NEW_SHA=""; NEW_INFO=""; SRC_DIRTY=0
+if [ -e "$SRC/.git" ]; then
+  NEW_SHA="$(git -C "$SRC" rev-parse --verify --quiet HEAD 2>/dev/null)" || NEW_SHA=""
+  [ -n "$NEW_SHA" ] && NEW_INFO="$(git -C "$SRC" log -1 --format='%cs %an「%s」' 2>/dev/null)"
+  [ -n "${TEMPLATE_REPO_PATH:-}" ] && [ "$SRC" = "$TEMPLATE_REPO_PATH" ] \
+    && [ -n "$(git -C "$SRC" status --porcelain -- .claude docs/rule 2>/dev/null)" ] && SRC_DIRTY=1
+fi
+OLD_SHA=""
+[ -f "$VERSION_FILE" ] && OLD_SHA="$(tr -d '\r' < "$VERSION_FILE" | sed -n 's/^commit=\([0-9a-f]\{40,64\}\)$/\1/p' | head -1)"
+if [ -n "$NEW_SHA" ]; then
+  echo "取り込む版: ${NEW_SHA:0:12}  $NEW_INFO"
+  [ "$SRC_DIRTY" -eq 1 ] && echo "            ⚠️ ローカル指定のクローンに、コミットしていない変更があります（この版そのものではありません）"
+else
+  echo "取り込む版: 不明（ローカル指定が Git のリポジトリではありません）"
+fi
+if [ -n "$OLD_SHA" ]; then echo "前回の版  : ${OLD_SHA:0:12}"; else echo "前回の版  : 記録なし"; fi
+if [ -n "$SLUG" ] && [ -z "${TEMPLATE_REPO_PATH:-}" ] && [ -n "$OLD_SHA" ] && [ -n "$NEW_SHA" ] && [ "$OLD_SHA" != "$NEW_SHA" ]; then
+  echo "版の比較  : https://$HOST/$REPO/compare/$OLD_SHA...$NEW_SHA"
+fi
 echo
 
 # power/SKILL.md 自身が変わるかを**コピー前に**判定する。
@@ -144,6 +173,28 @@ collect() {
 
 CHANGED=0
 EXTRAS=""
+RUNS=""   # 変わったもののうち、実行されるもの（人が先に見る所）
+
+# 実行されるファイルか（名前の末尾で見る。テンプレ側の中身が対象）
+is_runnable() { case "$1" in *.sh|*.mjs|*.cjs|*.js|*.ts|*.py|*.ps1|*.yml|*.yaml|*/Dockerfile|*/devcontainer*.json) return 0 ;; esac; return 1; }
+# 変わったものを 1 行ずつ見せる。$1=印 $2=テンプレ側の根 $3=この repo 側の根 $4=相対パス（ディレクトリのこともある） $5=表示用の根
+show_change() {
+  local mark="$1" s="$2/$4" d="$3/$4" shown="$5/$4" f n a r
+  if [ -d "$s" ]; then
+    n="$(find "$s" -type f 2>/dev/null | wc -l | tr -d ' ')"
+    echo "  $mark $4/（${n} ファイル）"
+    while IFS= read -r f; do is_runnable "$f" && RUNS="${RUNS}     $5/${f#"$2"/}"$'\n'; done < <(find "$s" -type f 2>/dev/null)
+  else
+    if [ -f "$d" ]; then
+      read -r a r _ < <(git diff --no-index --numstat -- "$d" "$s" 2>/dev/null)
+      echo "  $mark $4（+${a:-?} −${r:-?} 行）"
+    else
+      echo "  $mark $4"
+    fi
+    is_runnable "$s" && RUNS="${RUNS}     $shown"$'\n'
+  fi
+  return 0
+}
 
 # ── 廃止したファイル（テンプレの .claude/skills/RETIRED.txt）を消す ──
 # 上書きより先に行う。一覧は `.claude/` からの相対パス（末尾 / はディレクトリ）。
@@ -219,8 +270,8 @@ for p in "${TARGETS[@]}"; do
       collect "$S" "$D"
       if [ -n "${ADDS}${UPDS}" ]; then
         NEED=1
-        [ -n "$ADDS" ] && printf '%s' "$ADDS" | grep -v '^$' | sed 's|^|  ＋ |'
-        [ -n "$UPDS" ] && printf '%s' "$UPDS" | grep -v '^$' | sed 's|^|  ↻ |'
+        while IFS= read -r e; do [ -n "$e" ] && show_change "＋" "$S" "$D" "$e" "$p"; done <<< "$ADDS"
+        while IFS= read -r e; do [ -n "$e" ] && show_change "↻" "$S" "$D" "$e" "$p"; done <<< "$UPDS"
       fi
       if [ -n "$EXTS" ]; then
         while IFS= read -r e; do
@@ -269,13 +320,33 @@ if [ "$CHANGED" -eq 0 ]; then
   exit 0
 fi
 
+if [ -n "$RUNS" ]; then
+  echo "▶ 変わったもののうち、実行されるもの（中身を先に見る所）:"
+  printf '%s' "$RUNS" | sort -u
+  echo
+fi
+
 if [ "$CHECK_ONLY" -eq 1 ]; then
   echo "結果: 差分あり → 引数なしで再実行すると上書きします。"
   exit 1
 fi
 
-echo "結果: テンプレートの最新で上書きしました。"
-echo "      .claude/ は git 管理下なので、意図しない上書きは 'git diff' で確認・復元できます。"
+# 取り込んだ版を残す（中身が変わったときだけ書く。更新なしのときに作業ツリーを汚さないため）
+if [ -n "$NEW_SHA" ]; then
+  mkdir -p .claude
+  {
+    echo "# 同梱スキルが、テンプレートのどの版か（refresh-skills-from-template.sh が書く。手で直さない）"
+    echo "# 表示と記録のためだけに使う。上書きするかどうかの判定には使わない。"
+    if [ -n "${TEMPLATE_REPO_PATH:-}" ] && [ "$SRC" = "$TEMPLATE_REPO_PATH" ]; then echo "source=ローカル指定（TEMPLATE_REPO_PATH）"; else echo "source=$HOST/$REPO"; fi
+    echo "commit=$NEW_SHA"
+    echo "committed=$(git -C "$SRC" log -1 --format=%cs 2>/dev/null)"
+    [ "$SRC_DIRTY" -eq 1 ] && echo "note=コミットしていない変更を含むクローンから取り込んだ"
+  } > "$VERSION_FILE" || echo "⚠️  版の記録（$VERSION_FILE）を書けませんでした。" >&2
+fi
+
+echo "結果: テンプレートの最新で上書きしました${NEW_SHA:+（版 ${NEW_SHA:0:12}。$VERSION_FILE に記録）}。"
+echo "      中身を見る: git diff -- .claude docs/rule（新しく入ったファイルは git status --short -- .claude docs/rule）"
+echo "      元に戻す  : git restore -- <パス>（.claude/ は git 管理下。新しく入ったファイルは手で消す）"
 if [ "$POWER_SELF" -eq 1 ]; then
   echo
   echo "★ power/SKILL.md 自身が更新されました。"

@@ -10,6 +10,8 @@
 //   node scripts/bom/bom.mjs check --strict        違いがあれば終了コード 1（警告で運用する間は付けない）
 //   node scripts/bom/bom.mjs scan [--json]         コードの中の暗号の使用の手がかりを一覧にする（棚卸しを書くとき）
 //   node scripts/bom/bom.mjs diff <git の版>        その版の docs/bom/ と今のものを比べて要約する（PR の説明・レビュー）
+//   node <スキル>/scripts/bom.mjs diff <前> <後>     2 つの版の docs/bom/ を比べる。作業中のファイルは読まず、今いるリポジトリの
+//                                                  git の中だけを見る（他人の PR を、チェックアウトせず、PR の台本も動かさずに見る）
 //
 // 終了コード: 0 = 確かめられた（違いは警告で知らせる）／1 = 確かめられなかった（設定の誤り・cdxgen の失敗など）、
 // または --strict で違いがあった／2 = 使い方の誤り。
@@ -302,20 +304,52 @@ async function scan(json) {
 }
 
 /** git の版の中のファイル（無ければ undefined） */
-async function readAtRef(ref, path) {
+async function readAtRef(ref, path, cwd = root) {
   try {
-    const { stdout } = await run("git", ["show", `${ref}:${path}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })
+    const { stdout } = await run("git", ["show", `${ref}:${path}`], { cwd, maxBuffer: 256 * 1024 * 1024 })
     return JSON.parse(stdout)
   } catch {
     return undefined
   }
 }
 
-async function diff(ref) {
-  const [beforeSbom, beforeInv] = await Promise.all([readAtRef(ref, SBOM_PATH), readAtRef(ref, INVENTORY_PATH)])
-  const afterSbom = readJson(SBOM_PATH, "SBOM")
-  const afterInv = readJson(INVENTORY_PATH, "暗号の棚卸し")
-  const lines = [`## SBOM・CBOM の変化（${ref} → 今）`, ""]
+/** 版をコミットの ID にする。無い版を「docs/bom/ が無い」と取り違えないように、ここで止める */
+async function commitOf(ref, cwd) {
+  try {
+    const { stdout } = await run("git", ["rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`], { cwd })
+    return stdout.trim()
+  } catch {
+    throw new CannotCheck(`git の版 ${ref} が見つかりません（${cwd}）`)
+  }
+}
+
+/** 版の中の JSON。ファイルが無ければ undefined、あるのに読めなければ止める */
+async function readJsonAt(commit, path, cwd) {
+  const { stdout } = await run("git", ["ls-tree", "--full-tree", commit, "--", path], { cwd })
+  if (!stdout.trim()) return undefined
+  const json = await readAtRef(commit, path, cwd)
+  if (json === undefined) throw new CannotCheck(`${commit} の ${path} が JSON として読めません`)
+  return json
+}
+
+async function diff(ref, after) {
+  let beforeSbom, beforeInv, afterSbom, afterInv
+  if (after === undefined) {
+    ;[beforeSbom, beforeInv] = await Promise.all([readAtRef(ref, SBOM_PATH), readAtRef(ref, INVENTORY_PATH)])
+    afterSbom = readJson(SBOM_PATH, "SBOM")
+    afterInv = readJson(INVENTORY_PATH, "暗号の棚卸し")
+  } else {
+    // 台本の置き場所ではなく、今いるリポジトリを見る（スキルの置き場所から直接動かすため）
+    const cwd = process.cwd()
+    const [from, to] = await Promise.all([commitOf(ref, cwd), commitOf(after, cwd)])
+    ;[beforeSbom, beforeInv, afterSbom, afterInv] = await Promise.all([
+      readJsonAt(from, SBOM_PATH, cwd),
+      readJsonAt(from, INVENTORY_PATH, cwd),
+      readJsonAt(to, SBOM_PATH, cwd),
+      readJsonAt(to, INVENTORY_PATH, cwd),
+    ])
+  }
+  const lines = [`## SBOM・CBOM の変化（${ref} → ${after ?? "今"}）`, ""]
   if (!afterSbom && !afterInv) {
     lines.push(`docs/bom/ がありません。`)
   } else {
@@ -358,8 +392,8 @@ async function main() {
     return check(fullDir ? resolve(fullDir) : undefined, rest.includes("--strict"))
   }
   if (command === "scan") return scan(rest.includes("--json"))
-  if (command === "diff" && rest[0]) return diff(rest[0])
-  console.error(`使い方: ${CMD} generate | check [--full <dir>] [--strict] | scan [--json] | diff <git の版>`)
+  if (command === "diff" && rest[0] && rest.length <= 2) return diff(rest[0], rest[1])
+  console.error(`使い方: ${CMD} generate | check [--full <dir>] [--strict] | scan [--json] | diff <git の版> [<後の版>]`)
   return 2
 }
 
